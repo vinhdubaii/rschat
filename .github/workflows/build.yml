@@ -7,8 +7,8 @@ on:
   workflow_dispatch:
 
 jobs:
-  host:
-    name: Host (Windows x64)
+  windows:
+    name: Host + app (Windows x64)
     runs-on: windows-latest
     env:
       # Same workaround upstream's own Windows job relies on for native codec crates.
@@ -19,6 +19,13 @@ jobs:
         with:
           python-version: "3.x"
       - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      # Cheap checks first, so a typo in XAML fails in seconds instead of after the Rust build.
+      - name: XAML / code-behind consistency
+        run: python tools/check_xaml.py
 
       - name: Wire protocol tests
         working-directory: testing/hostproto
@@ -44,7 +51,26 @@ jobs:
         working-directory: .upstream
         run: git diff --stat -- Cargo.lock
 
+      - name: Publish app (self-contained folder with the host next to it)
+        shell: bash
+        run: >
+          dotnet publish app/rschat.csproj -c Release -p:Platform=x64
+          "-p:HostExe=${{ github.workspace }}\.upstream\target\release\rschat_host.exe"
+          -o dist/rschat
+
       - uses: actions/upload-artifact@v4
         with:
-          name: rschat-host-windows-x64
-          path: .upstream/target/release/rschat_host.exe
+          name: rschat-windows-x64
+          path: dist/rschat
+
+  contract:
+    name: Host <-> app contract (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Rust and C# agree on the wire format; HostClient drives a fake host
+        run: bash testing/contract/run.sh
