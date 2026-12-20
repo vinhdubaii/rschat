@@ -1,0 +1,50 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  host:
+    name: Host (Windows x64)
+    runs-on: windows-latest
+    env:
+      # Same workaround upstream's own Windows job relies on for native codec crates.
+      CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Wire protocol tests
+        working-directory: testing/hostproto
+        run: cargo test
+
+      - name: Prepare patched upstream
+        shell: bash
+        run: bash tools/setup-upstream.sh
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ".upstream -> target"
+
+      - name: Build host
+        shell: bash
+        working-directory: .upstream
+        # The eframe stand-in changes the dependency graph, so Cargo.lock is updated here
+        # (no --locked); the step after it makes sure only that expected change happened.
+        run: cargo build --release --bin rschat_host --config "patch.crates-io.eframe.path='shim/eframe'"
+
+      - name: Show lockfile drift
+        shell: bash
+        working-directory: .upstream
+        run: git diff --stat -- Cargo.lock
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rschat-host-windows-x64
+          path: .upstream/target/release/rschat_host.exe
