@@ -6,6 +6,8 @@ cases locally:
   * every event handler named in a .xaml exists as a method in its .xaml.cs;
   * x:Class has a matching partial class in the code-behind;
   * every `local:Type` used in XAML is declared somewhere under app/;
+  * every well-known UI/BCL type used in a .cs file has its namespace imported (a missing
+    `using` is the most common reason the XAML compiler then "cannot resolve" our own types);
   * code-behind does not use a lower-case element name (`foo.Text`, ...) that is neither an
     x:Name in the XAML nor declared in the C# file.
 Exit status 1 when something is off.
@@ -22,16 +24,73 @@ EVENTS = {
     "ValueChanged", "SizeChanged", "GotFocus", "LostFocus", "Opening", "Opened", "Closing",
     "Closed", "CloseButtonClick", "ActualThemeChanged",
 }
+# Types we use that are NOT covered by ImplicitUsings, with the namespace that must be imported.
+TYPE_NS = {
+    "DataTemplateSelector": "Microsoft.UI.Xaml.Controls",
+    "SelectionChangedEventArgs": "Microsoft.UI.Xaml.Controls",
+    "InfoBar": "Microsoft.UI.Xaml.Controls",
+    "InfoBarSeverity": "Microsoft.UI.Xaml.Controls",
+    "KeyRoutedEventArgs": "Microsoft.UI.Xaml.Input",
+    "BitmapImage": "Microsoft.UI.Xaml.Media.Imaging",
+    "ImageSource": "Microsoft.UI.Xaml.Media",
+    "Window": "Microsoft.UI.Xaml",
+    "WindowEventArgs": "Microsoft.UI.Xaml",
+    "Application": "Microsoft.UI.Xaml",
+    "LaunchActivatedEventArgs": "Microsoft.UI.Xaml",
+    "DataTemplate": "Microsoft.UI.Xaml",
+    "DependencyObject": "Microsoft.UI.Xaml",
+    "RoutedEventArgs": "Microsoft.UI.Xaml",
+    "Visibility": "Microsoft.UI.Xaml",
+    "FocusState": "Microsoft.UI.Xaml",
+    "VirtualKey": "Windows.System",
+    "DataWriter": "Windows.Storage.Streams",
+    "InMemoryRandomAccessStream": "Windows.Storage.Streams",
+    "ObservableCollection": "System.Collections.ObjectModel",
+    "INotifyPropertyChanged": "System.ComponentModel",
+    "PropertyChangedEventHandler": "System.ComponentModel",
+    "PropertyChangedEventArgs": "System.ComponentModel",
+    "CallerMemberName": "System.Runtime.CompilerServices",
+    "ConcurrentQueue": "System.Collections.Concurrent",
+    "Process": "System.Diagnostics",
+    "ProcessStartInfo": "System.Diagnostics",
+    "NamedPipeClientStream": "System.IO.Pipes",
+    "PipeDirection": "System.IO.Pipes",
+    "PipeOptions": "System.IO.Pipes",
+    "RandomNumberGenerator": "System.Security.Cryptography",
+    "UTF8Encoding": "System.Text",
+    "JsonSerializer": "System.Text.Json",
+    "JsonSerializerOptions": "System.Text.Json",
+    "JsonNamingPolicy": "System.Text.Json",
+    "JsonDocument": "System.Text.Json",
+    "JsonException": "System.Text.Json",
+}
 PROPS = (
     "Visibility|Text|Source|IsOpen|IsActive|ItemsSource|SelectedItem|Severity|Message|Content|"
     "IsEnabled|Focus|ScrollIntoView|UpdateLayout|PlaceholderText"
 )
 
 
+def code_only(text):
+    """Source with comments and string literals blanked, so words in them are not 'uses'."""
+    text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
+    text = re.sub(r"//[^\n]*", " ", text)
+    return re.sub(r'"(?:\\.|[^"\\\n])*"', '""', text)
+
+
+def check_usings(path, text, errors):
+    code = code_only(text)
+    imported = set(re.findall(r"^\s*using\s+([\w.]+)\s*;", text, flags=re.M))
+    for tname, ns in TYPE_NS.items():
+        if re.search(rf"(?<![\w.]){tname}\b", code) and ns not in imported:
+            errors.append(f"{path.name}: uses {tname} but is missing `using {ns};`")
+
+
 def main():
     errors = []
     all_cs = {p: p.read_text(encoding="utf-8") for p in APP.rglob("*.cs") if "obj" not in p.parts}
     declared = "\n".join(all_cs.values())
+    for path, text in sorted(all_cs.items()):
+        check_usings(path, text, errors)
 
     for xaml in sorted(APP.glob("*.xaml")):
         text = xaml.read_text(encoding="utf-8")
