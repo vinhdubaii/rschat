@@ -37,6 +37,7 @@ include!("extracted_gui.rs");
 include!("extracted_variant_names.rs");
 
 pub mod host_api;
+pub mod host_state;
 pub(crate) mod host_map;
 pub mod proto;
 

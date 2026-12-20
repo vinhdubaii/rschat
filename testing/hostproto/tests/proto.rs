@@ -11,6 +11,14 @@ fn parses_every_allowed_command() {
     assert_eq!(parse_client_line(br#"{"type":"refresh_threads"}"#).unwrap(), ClientMsg::RefreshThreads);
     assert_eq!(parse_client_line(br#"{"type":"shutdown"}"#).unwrap(), ClientMsg::Shutdown);
     assert_eq!(
+        parse_client_line(br#"{"type":"open_thread","thread_id":"t1","is_group":true}"#).unwrap(),
+        ClientMsg::OpenThread { thread_id: "t1".into(), is_group: true }
+    );
+    assert_eq!(
+        parse_client_line(br#"{"type":"load_older","thread_id":"t1","is_group":false}"#).unwrap(),
+        ClientMsg::LoadOlder { thread_id: "t1".into(), is_group: false }
+    );
+    assert_eq!(
         parse_client_line(r#"{"type":"send_message","to_id":"123","text":"xin chào","is_group":false}"#.as_bytes()).unwrap(),
         ClientMsg::SendMessage { to_id: "123".into(), text: "xin chào".into(), is_group: false }
     );
@@ -58,6 +66,16 @@ fn validates_send_message_fields() {
 }
 
 #[test]
+fn validates_thread_ids_for_history_commands() {
+    for t in ["open_thread", "load_older"] {
+        let empty = format!(r#"{{"type":"{t}","thread_id":"","is_group":false}}"#);
+        assert_eq!(parse_client_line(empty.as_bytes()), Err(ProtoError::BadField("thread_id")), "{t} empty");
+        let long = format!(r#"{{"type":"{t}","thread_id":"{}","is_group":false}}"#, "9".repeat(MAX_ID_CHARS + 1));
+        assert_eq!(parse_client_line(long.as_bytes()), Err(ProtoError::BadField("thread_id")), "{t} long");
+    }
+}
+
+#[test]
 fn token_comparison() {
     assert!(token_matches("0123456789abcdef", "0123456789abcdef"));
     assert!(!token_matches("0123456789abcdef", "0123456789abcdeg"));
@@ -72,6 +90,10 @@ fn host_messages_are_single_json_lines() {
     assert_eq!(line, "{\"type\":\"qr_scanned\",\"name\":\"An\\nBình\"}\n");
     assert_eq!(line.matches('\n').count(), 1, "embedded newlines must be escaped");
 
+    assert_eq!(
+        HostMsg::HistoryFailed { thread_id: "t1".into() }.to_line(),
+        "{\"type\":\"history_failed\",\"thread_id\":\"t1\"}\n"
+    );
     assert_eq!(HostMsg::Pong.to_line(), "{\"type\":\"pong\"}\n");
     assert_eq!(HostMsg::LoggedOut.to_line(), "{\"type\":\"logged_out\"}\n");
     assert_eq!(

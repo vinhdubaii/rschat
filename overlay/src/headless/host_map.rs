@@ -3,18 +3,50 @@
 use base64::Engine;
 use eframe::egui;
 
+use super::host_api;
+use super::host_state::{self, Shared, State};
 use super::proto::{HostMsg, MessageDto, ThreadDto, MAX_MESSAGES_PER_THREAD};
 use super::GuiEvent;
-use crate::chat::Thread;
+use crate::chat::{ChatMessage, Thread};
+
+/// Text to show for a message. Media messages carry no text, so name what they are instead of
+/// leaving an empty bubble.
+fn display_text(m: &ChatMessage) -> String {
+    if !m.text.trim().is_empty() {
+        return m.text.clone();
+    }
+    if m.sticker_id.is_some() {
+        return "[Nhãn dán]".to_string();
+    }
+    if m.photo_original_url.is_some() || m.media_size.is_some() {
+        return "[Hình ảnh]".to_string();
+    }
+    if let Some(url) = &m.link_url {
+        return url.clone();
+    }
+    if m.location.is_some() {
+        return "[Vị trí]".to_string();
+    }
+    String::new()
+}
+
+fn one_line(s: &str) -> String {
+    s.lines().next().unwrap_or("").chars().take(80).collect()
+}
 
 fn thread_dto(t: &Thread) -> ThreadDto {
-    let mut msgs: Vec<&crate::chat::ChatMessage> = t.messages.iter().collect();
+    let mut msgs: Vec<&ChatMessage> = t.messages.iter().collect();
     msgs.sort_by_key(|m| m.ts);
     let skip = msgs.len().saturating_sub(MAX_MESSAGES_PER_THREAD);
+    let preview = if t.preview.trim().is_empty() {
+        msgs.last().map(|m| one_line(&display_text(m))).unwrap_or_default()
+    } else {
+        t.preview.clone()
+    };
     ThreadDto {
         id: t.id.clone(),
         name: t.name.clone(),
-        preview: t.preview.clone(),
+        preview,
         time: t.time.clone(),
         avatar: t.avatar.clone(),
         is_group: t.is_group,
@@ -24,7 +56,7 @@ fn thread_dto(t: &Thread) -> ThreadDto {
             .map(|m| MessageDto {
                 id: m.id.clone(),
                 sender: m.sender.clone(),
-                text: m.text.clone(),
+                text: display_text(m),
                 time: m.time.clone(),
                 ts: m.ts,
                 is_outgoing: m.is_outgoing,
@@ -34,13 +66,30 @@ fn thread_dto(t: &Thread) -> ThreadDto {
     }
 }
 
-fn threads_msg(source: &str, account: String, epoch: u64, threads: &[Thread]) -> HostMsg {
-    HostMsg::Threads {
+fn dtos(state: &State, ids: &[String]) -> Vec<ThreadDto> {
+    ids.iter().filter_map(|id| state.get(id)).map(thread_dto).collect()
+}
+
+/// Merge `updates` into the host state and report the touched conversations in full.
+fn threads_msg(
+    state: &Shared,
+    source: &str,
+    account: String,
+    epoch: u64,
+    updates: Vec<Thread>,
+    window_edge: Option<i64>,
+) -> Vec<HostMsg> {
+    let mut s = host_state::lock(state);
+    let ids = s.apply(updates, window_edge);
+    if ids.is_empty() {
+        return Vec::new();
+    }
+    vec![HostMsg::Threads {
         source: source.to_string(),
         account,
         epoch,
-        threads: threads.iter().map(thread_dto).collect(),
-    }
+        threads: dtos(&s, &ids),
+    }]
 }
 
 fn qr_png_base64(img: &egui::ColorImage) -> Option<String> {
@@ -55,40 +104,65 @@ fn qr_png_base64(img: &egui::ColorImage) -> Option<String> {
     Some(base64::engine::general_purpose::STANDARD.encode(out.into_inner()))
 }
 
-pub fn map_event(ev: GuiEvent) -> HostMsg {
+pub fn map_event(state: &Shared, ev: GuiEvent) -> Vec<HostMsg> {
     let variant = ev.variant_name();
     match ev {
-        GuiEvent::QrReady { qr_image, .. } => match qr_png_base64(&qr_image) {
+        GuiEvent::QrReady { qr_image, .. } => vec![match qr_png_base64(&qr_image) {
             Some(png_base64) => HostMsg::Qr { png_base64 },
             None => HostMsg::QrFailed { message: "qr_encode_failed".to_string() },
-        },
-        GuiEvent::QrScanned { name } => HostMsg::QrScanned { name },
-        GuiEvent::QrFailed(message) => HostMsg::QrFailed { message },
-        GuiEvent::LoginSuccess { name, uin, avatar } => HostMsg::LoginSuccess { name, uin, avatar },
-        GuiEvent::LoginFailed(message) => HostMsg::LoginFailed { message },
+        }],
+        GuiEvent::QrScanned { name } => vec![HostMsg::QrScanned { name }],
+        GuiEvent::QrFailed(message) => vec![HostMsg::QrFailed { message }],
+        GuiEvent::LoginSuccess { name, uin, avatar } => {
+            host_state::lock(state).uin = uin.clone();
+            vec![HostMsg::LoginSuccess { name, uin, avatar }]
+        }
+        GuiEvent::LoginFailed(message) => vec![HostMsg::LoginFailed { message }],
+
         GuiEvent::ThreadsUpdated { account, epoch, threads } => {
-            threads_msg("threads", account, epoch, &threads)
+            threads_msg(state, "threads", account, epoch, threads, None)
         }
         GuiEvent::SyncThreadsUpdated { account, epoch, threads } => {
-            threads_msg("sync", account, epoch, &threads)
+            threads_msg(state, "sync", account, epoch, threads, None)
         }
         GuiEvent::StartupThreadsLoaded { account, epoch, threads } => {
-            threads_msg("startup", account, epoch, &threads)
+            threads_msg(state, "startup", account, epoch, threads, None)
         }
         GuiEvent::LiveThreadsUpdated { account, epoch, threads } => {
-            threads_msg("live", account, epoch, &threads)
+            threads_msg(state, "live", account, epoch, threads, None)
         }
-        GuiEvent::HistoryThreadsLoaded { threads, account_uin, epoch, .. } => {
-            threads_msg("history", account_uin, epoch, &threads)
+        GuiEvent::HistoryThreadsLoaded { threads, account_uin, epoch, window_edge_ts, .. } => {
+            threads_msg(state, "history", account_uin, epoch, threads, window_edge_ts)
         }
-        GuiEvent::StatusUpdate(message) => HostMsg::Status { message },
+        GuiEvent::LocalHistoryLoaded { request, thread } => match thread {
+            Some(t) => {
+                let account = request.account().to_string();
+                threads_msg(state, "local", account, request.epoch(), vec![t], None)
+            }
+            None => vec![HostMsg::HistoryFailed { thread_id: request.thread_id().to_string() }],
+        },
+        GuiEvent::PhoneSyncFinished { uin, threads, .. } => {
+            let epoch = crate::account_manager::account_epoch();
+            let out = threads_msg(state, "phone_sync", uin, epoch, threads, None);
+            // Sync wrote new rows to SQLite: re-read the conversation the user is looking at.
+            let open = host_state::lock(state).selected_target();
+            if let Some((id, is_group)) = open {
+                host_api::open_thread(state, &id, is_group, false);
+            }
+            out
+        }
+
+        GuiEvent::StatusUpdate(message) => vec![HostMsg::Status { message }],
+        GuiEvent::HistoryStatusUpdate { text, .. } => vec![HostMsg::Status { message: text }],
+        GuiEvent::PhoneSyncProgress { status, .. } => vec![HostMsg::Status { message: status }],
+
         GuiEvent::MessageSent { client_message_id, thread_id, text, msg_id } => {
-            HostMsg::MessageSent { thread_id, msg_id, client_message_id, text }
+            vec![HostMsg::MessageSent { thread_id, msg_id, client_message_id, text }]
         }
-        GuiEvent::SendFailed { thread_id, error, .. } => HostMsg::SendFailed { thread_id, error },
-        GuiEvent::SessionExpired(message) => HostMsg::SessionExpired { message },
-        GuiEvent::SessionUnreachable(message) => HostMsg::SessionUnreachable { message },
-        GuiEvent::LoggedOut => HostMsg::LoggedOut,
-        _ => HostMsg::Unmapped { name: variant.to_string() },
+        GuiEvent::SendFailed { thread_id, error, .. } => vec![HostMsg::SendFailed { thread_id, error }],
+        GuiEvent::SessionExpired(message) => vec![HostMsg::SessionExpired { message }],
+        GuiEvent::SessionUnreachable(message) => vec![HostMsg::SessionUnreachable { message }],
+        GuiEvent::LoggedOut => vec![HostMsg::LoggedOut],
+        _ => vec![HostMsg::Unmapped { name: variant.to_string() }],
     }
 }

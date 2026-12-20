@@ -38,6 +38,7 @@ public abstract record HostMsg
                 "session_expired" => JsonSerializer.Deserialize<SessionExpiredMsg>(line, opt),
                 "session_unreachable" => JsonSerializer.Deserialize<SessionUnreachableMsg>(line, opt),
                 "logged_out" => new LoggedOutMsg(),
+                "history_failed" => JsonSerializer.Deserialize<HistoryFailedMsg>(line, opt),
                 "unmapped" => JsonSerializer.Deserialize<UnmappedMsg>(line, opt),
                 _ => null,
             };
@@ -64,6 +65,7 @@ public sealed record SendFailedMsg(string ThreadId, string Error) : HostMsg;
 public sealed record SessionExpiredMsg(string Message) : HostMsg;
 public sealed record SessionUnreachableMsg(string Message) : HostMsg;
 public sealed record LoggedOutMsg : HostMsg;
+public sealed record HistoryFailedMsg(string ThreadId) : HostMsg;
 public sealed record UnmappedMsg(string Name) : HostMsg;
 
 /// Front-end -> host. The `Type` property is what lands in the JSON "type" field.
@@ -74,5 +76,7 @@ public static class Cmd
     public sealed record RequestQr { public string Type => "request_qr"; }
     public sealed record RefreshThreads { public string Type => "refresh_threads"; }
     public sealed record SendMessage(string ToId, string Text, bool IsGroup) { public string Type => "send_message"; }
+    public sealed record OpenThread(string ThreadId, bool IsGroup) { public string Type => "open_thread"; }
+    public sealed record LoadOlder(string ThreadId, bool IsGroup) { public string Type => "load_older"; }
     public sealed record Shutdown { public string Type => "shutdown"; }
 }

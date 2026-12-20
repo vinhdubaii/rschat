@@ -29,7 +29,8 @@ public sealed class MessageItem
     {
         Id = d.Id;
         ClientId = d.ClientMessageId;
-        Text = d.Text;
+        // Media and other non-text messages arrive without text; never show an empty bubble.
+        Text = d.Text.Length > 0 ? d.Text : Str.NoText;
         Time = d.Time;
         Ts = d.Ts;
         Out = d.IsOutgoing;

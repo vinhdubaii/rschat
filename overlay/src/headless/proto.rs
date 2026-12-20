@@ -13,7 +13,7 @@ pub const MAX_LINE_BYTES: usize = 1 << 20;
 pub const MAX_TEXT_CHARS: usize = 20_000;
 pub const MAX_ID_CHARS: usize = 64;
 /// Newest messages included per thread in a `threads` event.
-pub const MAX_MESSAGES_PER_THREAD: usize = 50;
+pub const MAX_MESSAGES_PER_THREAD: usize = 100;
 
 /// Front-end -> host.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -24,6 +24,10 @@ pub enum ClientMsg {
     RequestQr,
     RefreshThreads,
     SendMessage { to_id: String, text: String, is_group: bool },
+    /// The front-end opened a conversation: load its stored messages and fetch newer ones.
+    OpenThread { thread_id: String, is_group: bool },
+    /// "Load more" in an open conversation: reach further back than what is already held.
+    LoadOlder { thread_id: String, is_group: bool },
     Shutdown,
 }
 
@@ -49,13 +53,22 @@ impl ProtoError {
 
 impl ClientMsg {
     fn validate(&self) -> Result<(), ProtoError> {
-        if let ClientMsg::SendMessage { to_id, text, .. } = self {
-            if to_id.is_empty() || to_id.chars().count() > MAX_ID_CHARS {
-                return Err(ProtoError::BadField("to_id"));
+        let id_ok = |id: &str| !id.is_empty() && id.chars().count() <= MAX_ID_CHARS;
+        match self {
+            ClientMsg::SendMessage { to_id, text, .. } => {
+                if !id_ok(to_id) {
+                    return Err(ProtoError::BadField("to_id"));
+                }
+                if text.trim().is_empty() || text.chars().count() > MAX_TEXT_CHARS {
+                    return Err(ProtoError::BadField("text"));
+                }
             }
-            if text.trim().is_empty() || text.chars().count() > MAX_TEXT_CHARS {
-                return Err(ProtoError::BadField("text"));
+            ClientMsg::OpenThread { thread_id, .. } | ClientMsg::LoadOlder { thread_id, .. } => {
+                if !id_ok(thread_id) {
+                    return Err(ProtoError::BadField("thread_id"));
+                }
             }
+            _ => {}
         }
         Ok(())
     }
@@ -124,6 +137,8 @@ pub enum HostMsg {
     SessionExpired { message: String },
     SessionUnreachable { message: String },
     LoggedOut,
+    /// Stored history for a conversation could not be read.
+    HistoryFailed { thread_id: String },
     /// An upstream event this host does not translate yet (name only, never the payload).
     Unmapped { name: String },
 }

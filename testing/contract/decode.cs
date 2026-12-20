@@ -36,6 +36,7 @@ static class Decode
         Check(got[14].m is SessionUnreachableMsg, "session_unreachable");
         Check(got[15].m is LoggedOutMsg, "logged_out");
         Check(got[16].m is UnmappedMsg { Name: "CallStateChanged" }, "unmapped");
+        Check(got[17].m is HistoryFailedMsg { ThreadId: "t1" }, "history_failed");
 
         // Forward compatibility: unknown or malformed input must be ignored, not crash.
         Check(HostClient.Decode("{\"type\":\"from_the_future\",\"x\":1}") == null, "unknown type ignored");
@@ -45,7 +46,8 @@ static class Decode
         var cmds = new object[]
         {
             new Cmd.Hello("tok", HostClient.Protocol), new Cmd.Ping(), new Cmd.RequestQr(),
-            new Cmd.RefreshThreads(), new Cmd.SendMessage("123", "xin chào", false), new Cmd.Shutdown(),
+            new Cmd.RefreshThreads(), new Cmd.SendMessage("123", "xin chào", false), new Cmd.OpenThread("t1", true),
+            new Cmd.LoadOlder("t1", false), new Cmd.Shutdown(),
         };
         File.WriteAllLines(Path.Combine(dir, "client_cmds.ndjson"), cmds.Select(HostClient.Encode));
         Console.WriteLine(string.Join("\n", cmds.Select(HostClient.Encode)));

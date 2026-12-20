@@ -18,6 +18,7 @@ use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWrite
 use tokio::sync::mpsc;
 
 use zalo_rust::gui::host_api;
+use zalo_rust::gui::host_state::{self, Shared};
 use zalo_rust::gui::proto::{
     parse_client_line, token_matches, ClientMsg, HostMsg, ProtoError, MAX_LINE_BYTES, PROTOCOL,
 };
@@ -120,20 +121,26 @@ async fn serve(stream: BoxStream, token: String, session: Session, startup: Star
             protocol: PROTOCOL,
             app_version: env!("CARGO_PKG_VERSION").to_string(),
             logged_in: startup.logged_in,
-            uin: startup.uin,
-            name: startup.name,
+            uin: startup.uin.clone(),
+            name: startup.name.clone(),
         },
     )
     .await?;
 
+    // The conversation mirror lives here: the pump thread merges events into it and the command
+    // handler reads it (for paging history), so both share one handle.
+    let state = host_state::new_shared(startup.uin.as_deref().unwrap_or(""));
     let events = host_api::start(session);
     let (ev_tx, mut ev_rx) = mpsc::unbounded_channel();
+    let pump_state = state.clone();
     std::thread::Builder::new()
         .name("host-events".into())
         .spawn(move || {
             while let Ok(ev) = events.recv() {
-                if ev_tx.send(map_event(ev)).is_err() {
-                    break;
+                for msg in map_event(&pump_state, ev) {
+                    if ev_tx.send(msg).is_err() {
+                        return;
+                    }
                 }
             }
         })
@@ -150,7 +157,7 @@ async fn serve(stream: BoxStream, token: String, session: Session, startup: Star
                     write_msg(&mut wr, &HostMsg::Error { code: e.code().into() }).await?;
                 }
                 Some(Ok(msg)) => {
-                    if !handle(msg, &mut wr).await? {
+                    if !handle(msg, &mut wr, &state).await? {
                         break;
                     }
                 }
@@ -165,7 +172,7 @@ async fn serve(stream: BoxStream, token: String, session: Session, startup: Star
 }
 
 /// Returns `Ok(false)` when the front-end asked the host to stop.
-async fn handle<W: AsyncWrite + Unpin>(msg: ClientMsg, wr: &mut W) -> Result<bool> {
+async fn handle<W: AsyncWrite + Unpin>(msg: ClientMsg, wr: &mut W, state: &Shared) -> Result<bool> {
     let cmd = match msg {
         ClientMsg::Hello { .. } => {
             write_msg(wr, &HostMsg::Error { code: "already_authenticated".into() }).await?;
@@ -181,8 +188,21 @@ async fn handle<W: AsyncWrite + Unpin>(msg: ClientMsg, wr: &mut W) -> Result<boo
         ClientMsg::SendMessage { to_id, text, is_group } => {
             WorkerCmd::SendMessage { to_id, text, is_group }
         }
+        ClientMsg::OpenThread { thread_id, is_group } => {
+            return reply_if_unavailable(host_api::open_thread(state, &thread_id, is_group, false), wr).await;
+        }
+        ClientMsg::LoadOlder { thread_id, is_group } => {
+            return reply_if_unavailable(host_api::open_thread(state, &thread_id, is_group, true), wr).await;
+        }
     };
     if !host_api::send(cmd) {
+        write_msg(wr, &HostMsg::Error { code: "worker_unavailable".into() }).await?;
+    }
+    Ok(true)
+}
+
+async fn reply_if_unavailable<W: AsyncWrite + Unpin>(sent: bool, wr: &mut W) -> Result<bool> {
+    if !sent {
         write_msg(wr, &HostMsg::Error { code: "worker_unavailable".into() }).await?;
     }
     Ok(true)

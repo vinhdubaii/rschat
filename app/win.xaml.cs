@@ -154,6 +154,10 @@ public sealed partial class Win : Window
                     ScrollBottom();
                 break;
 
+            case HistoryFailedMsg:
+                Warn(Str.HistoryFailed, InfoBarSeverity.Warning);
+                break;
+
             case SendFailedMsg f:
                 Warn(Str.SendFailed + f.Error, InfoBarSeverity.Error);
                 break;
@@ -265,6 +269,10 @@ public sealed partial class Win : Window
         msglist.ItemsSource = cur.Messages;
         ScrollBottom();
         input.Focus(FocusState.Programmatic);
+
+        // Stored messages and anything newer are only fetched when a conversation is opened;
+        // the host answers with `threads` events that fill msglist.
+        _ = Send(new Cmd.OpenThread(cur.Id, cur.IsGroup));
     }
 
     void ScrollBottom()

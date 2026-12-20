@@ -19,6 +19,8 @@ static class Str
     public const string TypeHint = "Nhập tin nhắn…";
     public const string Send = "Gửi";
     public const string SendFailed = "Gửi tin nhắn không thành công: ";
+    public const string HistoryFailed = "Không tải được tin nhắn đã lưu. Chọn lại hội thoại để thử lại.";
+    public const string NoText = "[Nội dung không hiển thị được]";
     public const string Unreachable = "Không kết nối được máy chủ, đang thử lại.";
     public const string HostError = "Lỗi từ lõi: ";
     public const string HostMissing = "Không tìm thấy rschat_host.exe cạnh ứng dụng.";

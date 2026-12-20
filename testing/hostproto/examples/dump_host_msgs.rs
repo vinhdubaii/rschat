@@ -28,6 +28,7 @@ fn main() {
         HostMsg::SessionUnreachable { message: "offline".into() },
         HostMsg::LoggedOut,
         HostMsg::Unmapped { name: "CallStateChanged".into() },
+        HostMsg::HistoryFailed { thread_id: "t1".into() },
     ];
     for m in all {
         print!("{}", m.to_line());

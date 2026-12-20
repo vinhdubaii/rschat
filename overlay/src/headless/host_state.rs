@@ -1,0 +1,85 @@
+//! Host-side mirror of the conversation list.
+//!
+//! Upstream's worker does not send complete conversations: live batches carry only new messages,
+//! history pages only older ones, and its own UI folds every delivery into one list with
+//! `chat::merge_thread_into`. The host does the same here, so the front-end always receives the
+//! merged result and never has to guess how partial deliveries combine.
+
+use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, Mutex, MutexGuard};
+
+use crate::chat::{merge_thread_into, Thread};
+use crate::history_sync::trim_below_window;
+
+pub struct State {
+    /// Active account; needed to address history requests.
+    pub uin: String,
+    /// Conversation the front-end has open, so a finished sync can reload it.
+    pub selected: Option<String>,
+    threads: HashMap<String, Thread>,
+    seq: u64,
+}
+
+pub type Shared = Arc<Mutex<State>>;
+
+pub fn new_shared(uin: &str) -> Shared {
+    Arc::new(Mutex::new(State {
+        uin: uin.to_string(),
+        selected: None,
+        threads: HashMap::new(),
+        seq: 0,
+    }))
+}
+
+/// A poisoned lock only means another thread panicked mid-update; the data is still usable.
+pub fn lock(s: &Shared) -> MutexGuard<'_, State> {
+    s.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+impl State {
+    /// Fold `updates` into the mirror and return the ids that were touched, in arrival order.
+    /// Placeholder ids (empty or "0") are skipped, as upstream's own UI does.
+    pub fn apply(&mut self, updates: Vec<Thread>, window_edge: Option<i64>) -> Vec<String> {
+        let mut seen = HashSet::new();
+        let mut ids = Vec::new();
+        for incoming in updates {
+            if incoming.id.is_empty() || incoming.id == "0" {
+                continue;
+            }
+            let id = incoming.id.clone();
+            // Start from a thread that already carries the id, so the merge treats it as the same
+            // conversation from the first delivery on.
+            let slot = self.threads.entry(id.clone()).or_insert_with(|| Thread {
+                id: id.clone(),
+                ..Default::default()
+            });
+            merge_thread_into(slot, incoming, true);
+            if let Some(edge) = window_edge {
+                trim_below_window(&mut slot.messages, edge);
+            }
+            if seen.insert(id.clone()) {
+                ids.push(id);
+            }
+        }
+        ids
+    }
+
+    pub fn get(&self, id: &str) -> Option<&Thread> {
+        self.threads.get(id)
+    }
+
+    /// Messages currently held for `id` (what upstream calls `have` when paging back).
+    pub fn have(&self, id: &str) -> usize {
+        self.threads.get(id).map_or(0, |t| t.messages.len())
+    }
+
+    pub fn next_seq(&mut self) -> u64 {
+        self.seq = self.seq.wrapping_add(1);
+        self.seq
+    }
+
+    pub fn selected_target(&self) -> Option<(String, bool)> {
+        let id = self.selected.as_ref()?;
+        Some((id.clone(), self.threads.get(id).is_some_and(|t| t.is_group)))
+    }
+}
