@@ -1,0 +1,76 @@
+name: sync-upstream
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  sync:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Find the newest upstream release
+        id: find
+        shell: bash
+        run: |
+          source ./UPSTREAM
+          latest="$(gh release list -R ctdoteam1110/ctdozlite -L 1 --json tagName -q '.[0].tagName')"
+          echo "current=$UPSTREAM_TAG latest=$latest"
+          if [ -z "$latest" ] || [ "$latest" = "$UPSTREAM_TAG" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Annotated tags list the peeled commit last; lightweight tags have a single line.
+          sha="$(git ls-remote --tags "$UPSTREAM_REPO" "$latest" "$latest^{}" | tail -1 | cut -f1)"
+          sed -i "s|^UPSTREAM_TAG=.*|UPSTREAM_TAG=$latest|; s|^UPSTREAM_SHA=.*|UPSTREAM_SHA=$sha|" UPSTREAM
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "tag=$latest" >> "$GITHUB_OUTPUT"
+
+      - name: Apply patches to the new release
+        id: apply
+        if: steps.find.outputs.changed == 'true'
+        continue-on-error: true
+        shell: bash
+        run: bash tools/setup-upstream.sh
+
+      - name: Build host
+        id: build
+        if: steps.apply.outcome == 'success'
+        continue-on-error: true
+        shell: bash
+        working-directory: .upstream
+        run: cargo build --release --bin rschat_host --config "patch.crates-io.eframe.path='shim/eframe'"
+
+      - name: Open a pull request to bump UPSTREAM
+        if: steps.build.outcome == 'success'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: bump-upstream
+          commit-message: "Bump upstream to ${{ steps.find.outputs.tag }}"
+          title: "Bump upstream to ${{ steps.find.outputs.tag }}"
+          body: |
+            Patches apply and the host builds on Windows. Read the upstream diff before merging:
+            this core handles login material and message crypto.
+          add-paths: UPSTREAM
+
+      - name: Open an issue when the bump needs manual work
+        if: steps.find.outputs.changed == 'true' && steps.build.outcome != 'success'
+        shell: bash
+        run: |
+          gh issue create \
+            --title "Upstream ${{ steps.find.outputs.tag }}: patches or build need attention" \
+            --body "Applying the patches (outcome: ${{ steps.apply.outcome }}) or building the host (outcome: ${{ steps.build.outcome }}) failed. See run ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}."
