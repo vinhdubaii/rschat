@@ -1,0 +1,83 @@
+use hostproto_tests::proto::*;
+
+#[test]
+fn parses_every_allowed_command() {
+    assert_eq!(
+        parse_client_line(br#"{"type":"hello","token":"abc","protocol":1}"#).unwrap(),
+        ClientMsg::Hello { token: "abc".into(), protocol: 1 }
+    );
+    assert_eq!(parse_client_line(b"{\"type\":\"ping\"}\n").unwrap(), ClientMsg::Ping);
+    assert_eq!(parse_client_line(br#"{"type":"request_qr"}"#).unwrap(), ClientMsg::RequestQr);
+    assert_eq!(parse_client_line(br#"{"type":"refresh_threads"}"#).unwrap(), ClientMsg::RefreshThreads);
+    assert_eq!(parse_client_line(br#"{"type":"shutdown"}"#).unwrap(), ClientMsg::Shutdown);
+    assert_eq!(
+        parse_client_line(r#"{"type":"send_message","to_id":"123","text":"xin chào","is_group":false}"#.as_bytes()).unwrap(),
+        ClientMsg::SendMessage { to_id: "123".into(), text: "xin chào".into(), is_group: false }
+    );
+}
+
+#[test]
+fn update_and_unknown_commands_are_rejected() {
+    // The allow-list is the enum: anything else (notably the updater commands) cannot parse.
+    for t in ["download_and_apply_update", "check_for_updates", "logout", "exec", ""] {
+        let line = format!(r#"{{"type":"{t}"}}"#);
+        assert_eq!(parse_client_line(line.as_bytes()), Err(ProtoError::InvalidJson), "{t}");
+    }
+    assert_eq!(parse_client_line(b"{}"), Err(ProtoError::InvalidJson));
+    assert_eq!(parse_client_line(b"not json"), Err(ProtoError::InvalidJson));
+}
+
+#[test]
+fn error_codes_never_echo_the_input() {
+    let secret = "S3CR3T-TOKEN-VALUE";
+    let line = format!(r#"{{"type":"hello","token":"{secret}","protocol":"oops"}}"#);
+    let err = parse_client_line(line.as_bytes()).unwrap_err();
+    assert!(!err.code().contains(secret));
+    assert_eq!(err.code(), "invalid_json");
+}
+
+#[test]
+fn enforces_size_and_encoding_limits() {
+    let big = vec![b'a'; MAX_LINE_BYTES + 1];
+    assert_eq!(parse_client_line(&big), Err(ProtoError::TooLong));
+    assert_eq!(parse_client_line(&[0xff, 0xfe, b'\n']), Err(ProtoError::NotUtf8));
+}
+
+#[test]
+fn validates_send_message_fields() {
+    let long_text = "x".repeat(MAX_TEXT_CHARS + 1);
+    let cases = [
+        (r#"{"type":"send_message","to_id":"","text":"hi","is_group":false}"#.to_string(), "to_id"),
+        (r#"{"type":"send_message","to_id":"1","text":"   ","is_group":false}"#.to_string(), "text"),
+        (format!(r#"{{"type":"send_message","to_id":"1","text":"{long_text}","is_group":true}}"#), "text"),
+        (format!(r#"{{"type":"send_message","to_id":"{}","text":"a","is_group":true}}"#, "9".repeat(MAX_ID_CHARS + 1)), "to_id"),
+    ];
+    for (line, field) in cases {
+        assert_eq!(parse_client_line(line.as_bytes()), Err(ProtoError::BadField(field)), "{field}");
+    }
+}
+
+#[test]
+fn token_comparison() {
+    assert!(token_matches("0123456789abcdef", "0123456789abcdef"));
+    assert!(!token_matches("0123456789abcdef", "0123456789abcdeg"));
+    assert!(!token_matches("0123456789abcdef", "0123456789abcde"));
+    assert!(!token_matches("0123456789abcdef", ""));
+    assert!(!token_matches("", "x"));
+}
+
+#[test]
+fn host_messages_are_single_json_lines() {
+    let line = HostMsg::QrScanned { name: "An\nBình".into() }.to_line();
+    assert_eq!(line, "{\"type\":\"qr_scanned\",\"name\":\"An\\nBình\"}\n");
+    assert_eq!(line.matches('\n').count(), 1, "embedded newlines must be escaped");
+
+    assert_eq!(HostMsg::Pong.to_line(), "{\"type\":\"pong\"}\n");
+    assert_eq!(HostMsg::LoggedOut.to_line(), "{\"type\":\"logged_out\"}\n");
+    assert_eq!(
+        HostMsg::Unmapped { name: "CallStateChanged".into() }.to_line(),
+        "{\"type\":\"unmapped\",\"name\":\"CallStateChanged\"}\n"
+    );
+    let ready = HostMsg::Ready { protocol: 1, app_version: "0.1".into(), logged_in: false, uin: None, name: None }.to_line();
+    assert_eq!(ready, "{\"type\":\"ready\",\"protocol\":1,\"app_version\":\"0.1\",\"logged_in\":false,\"uin\":null,\"name\":null}\n");
+}

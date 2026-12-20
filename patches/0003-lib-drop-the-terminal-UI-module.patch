@@ -1,0 +1,25 @@
+From 84bbda569cc8610bcd990149cf936107badfbda7 Mon Sep 17 00:00:00 2001
+From: rschat <ci@invalid>
+Date: Sun, 20 Dec 2026 09:51:32 +0000
+Subject: [PATCH 3/3] lib: drop the terminal UI module
+
+---
+ src/lib.rs | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/lib.rs b/src/lib.rs
+index 8230676..4bf89df 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -51,7 +51,7 @@ pub mod sync_v2_crypto;
+ pub mod group_llm;
+ pub mod group_stats;
+ pub mod group_watch;
+-pub mod tui;
++// rschat: the terminal UI is not part of this build.
+ pub mod ui;
+ pub mod unread;
+ pub mod voip_log;
+-- 
+2.43.0
+

@@ -1,0 +1,4 @@
+# Pinned upstream. Bump by hand (or by the sync workflow) and re-run tools/setup-upstream.sh.
+UPSTREAM_REPO=https://github.com/ctdoteam1110/ctdozlite
+UPSTREAM_TAG=v0.1.9-beta.3
+UPSTREAM_SHA=3ee9907a6b5e66142177077ee240638fc307b801

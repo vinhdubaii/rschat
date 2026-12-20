@@ -1,0 +1,45 @@
+From b595f241c5cb634e8c44b5b412f34d695554a17d Mon Sep 17 00:00:00 2001
+From: rschat <ci@invalid>
+Date: Sun, 20 Dec 2026 09:51:32 +0000
+Subject: [PATCH 2/3] worker: do not poll upstream releases every 30 minutes
+
+---
+ src/gui/worker.rs | 22 ++--------------------
+ 1 file changed, 2 insertions(+), 20 deletions(-)
+
+diff --git a/src/gui/worker.rs b/src/gui/worker.rs
+index 8c954be..ef49f58 100644
+--- a/src/gui/worker.rs
++++ b/src/gui/worker.rs
+@@ -3351,26 +3351,8 @@ pub(super) fn spawn_session_worker(session: Session, gui_tx: GuiTx, egui_ctx: eg
+                     });
+                 }
+ 
+-                // 3) Periodic GitHub Releases API update checker (polls every 30 minutes)
+-                {
+-                    let gui_tx_upd = gui_tx.clone();
+-                    let ctx_upd = egui_ctx.clone();
+-                    tokio::spawn(async move {
+-                        let mut ticker = tokio::time::interval(Duration::from_secs(30 * 60));
+-                        // First tick fires immediately; skip it because ZaloGuiApp::new already
+-                        // dispatches an initial CheckForUpdates on startup.
+-                        ticker.tick().await;
+-                        loop {
+-                            ticker.tick().await;
+-                            let res = fetch_github_latest_release(receive_beta_updates()).await;
+-                            let _ = gui_tx_upd.send(GuiEvent::UpdateCheckFinished {
+-                                result: res,
+-                                silent: true,
+-                            });
+-                            ctx_upd.request_repaint();
+-                        }
+-                    });
+-                }
++                // rschat: no periodic poll of the upstream GitHub releases API; this build never
++                // self-updates from upstream (updates ship from RS Chat's own releases).
+ 
+                 // Inactive accounts keep a passive socket so they still notify (multi-account).
+                 {
+-- 
+2.43.0
+
