@@ -8,6 +8,10 @@ static class E2e
         var fails = 0;
         void Check(bool ok, string what) { Console.WriteLine((ok ? "ok   " : "FAIL ") + what); if (!ok) fails++; }
         var host = Path.GetFullPath("fakehost.py");
+        // A zip or a git checkout on some setups drops the executable bit, and HostClient starts
+        // the host directly, so make sure the stand-in can be launched.
+        if (!OperatingSystem.IsWindows())
+            File.SetUnixFileMode(host, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
 
         // Sockets left behind by earlier runs would make the cleanup check below meaningless.
     foreach (var stale in Directory.GetFiles(Path.GetTempPath(), "CoreFxPipe_rschat-*"))
