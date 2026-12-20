@@ -1,0 +1,3 @@
+# Patches and generated sources must never be line-ending converted (Windows runners default to CRLF).
+* text=auto eol=lf
+*.patch -text
