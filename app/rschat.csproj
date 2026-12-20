@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Same toolchain as NEAT: WinUI 3, unpackaged and self-contained, x64 only.
+       Always build with -p:Platform=x64. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+
+    <AssemblyName>rschat</AssemblyName>
+    <RootNamespace>rschat</RootNamespace>
+    <Product>RS Chat</Product>
+    <Version>0.1</Version>
+
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+
+    <UseWinUI>true</UseWinUI>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Pinned to an exact version on purpose (reproducible builds); same as NEAT. -->
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.5.1" />
+  </ItemGroup>
+
+  <!-- The headless core, built from the patched upstream (see ../README.md). It is copied next to
+       rschat.exe, which starts it as a child process. Override with -p:HostExe=... -->
+  <PropertyGroup>
+    <HostExe Condition="'$(HostExe)' == ''">$(MSBuildProjectDirectory)\..\.upstream\target\release\rschat_host.exe</HostExe>
+  </PropertyGroup>
+
+  <ItemGroup Condition="Exists('$(HostExe)')">
+    <Content Include="$(HostExe)" Link="rschat_host.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Target Name="NeedHost" BeforeTargets="Build" Condition="!Exists('$(HostExe)') And '$(Configuration)' == 'Release'">
+    <Error Text="rschat_host.exe not found at $(HostExe). Build the host first or pass -p:HostExe=..." />
+  </Target>
+
+</Project>

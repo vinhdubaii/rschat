@@ -11,8 +11,10 @@ Repo này **không chứa mã nguồn upstream**: lúc build, CI kéo đúng b�
 | `UPSTREAM` | tag + SHA upstream được ghim |
 | `patches/` | patch cho file có sẵn của upstream (`git am`) |
 | `overlay/` | file mới, chép đè vào cây upstream: shim `eframe`, module `headless`, host `rschat_host` |
-| `tools/` | `setup-upstream.sh` (clone, kiểm SHA, áp patch, chép overlay, sinh code), `extract_items.py`, `gen_headless.py` |
-| `testing/hostproto/` | test nhanh cho giao thức, không cần build upstream |
+| `tools/` | `check_xaml.py` (XAML khớp code-behind), `setup-upstream.sh` (clone, kiểm SHA, áp patch, chép overlay, sinh code), `extract_items.py`, `gen_headless.py` |
+| `app/` | app WinUI 3 (C#): đăng nhập QR, danh sách hội thoại, khung chat; chạy `rschat_host.exe` như tiến trình con |
+| `testing/hostproto/` | test nhanh cho giao thức Rust, không cần build upstream |
+| `testing/contract/` | kiểm tra chéo Rust <-> C# (định dạng dòng JSON hai chiều) và `HostClient` với một host giả, chạy được trên Linux |
 | `docs/protocol.md` | giao thức host <-> WinUI |
 
 ## Cách hoạt động
@@ -33,3 +35,15 @@ cargo build --release --bin rschat_host --config "patch.crates-io.eframe.path='s
 ```
 
 Sửa patch: commit ngay trong `.upstream`, rồi `git format-patch` ra `patches/` (đừng sửa tay file `.patch`).
+
+## Build app WinUI
+
+CI (`build.yml`) build host rồi chạy `dotnet publish` ra thư mục tự chứa `dist/rschat` (có `rschat.exe` và `rschat_host.exe`).
+Cục bộ trên Windows:
+
+```powershell
+dotnet publish app/rschat.csproj -c Release -p:Platform=x64 -p:HostExe=<đường dẫn rschat_host.exe> -o dist/rschat
+```
+
+Dữ liệu người dùng nằm ở `%LOCALAPPDATA%\RSChat\data` (app truyền `--data-dir` cho host), tách khỏi ctdozlite gốc.
+Chuỗi giao diện (tiếng Việt) nằm hết trong `app/ui/str.cs`.
