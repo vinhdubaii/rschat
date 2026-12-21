@@ -25,6 +25,38 @@ pub fn send(cmd: WorkerCmd) -> bool {
     WORKER_TX.get().map(|tx| tx.send(cmd).is_ok()).unwrap_or(false)
 }
 
+/// Start (or, with `resend`, restart) a phone sync that prompts the phone. The error is a
+/// protocol error code for the front-end.
+pub fn sync_phone(state: &Shared, resend: bool) -> Result<(), &'static str> {
+    use std::sync::atomic::Ordering;
+    if !resend && crate::history_sync::PHONE_SYNC_RUNNING.load(Ordering::Relaxed) {
+        return Err("phone_sync_running");
+    }
+    let threads = host_state::lock(state).snapshot();
+    let cmd = if resend {
+        WorkerCmd::ResendPhoneSyncRequest { threads }
+    } else {
+        WorkerCmd::SyncPhoneMessages { threads, send_phone_prompt: true }
+    };
+    if send(cmd) { Ok(()) } else { Err("worker_unavailable") }
+}
+
+pub fn cancel_phone_sync() {
+    crate::history_sync::PHONE_SYNC_CANCEL.store(true, std::sync::atomic::Ordering::SeqCst);
+}
+
+pub fn sync_groups(state: &Shared) -> Result<(), &'static str> {
+    if crate::history_sync::RUNNING.load(std::sync::atomic::Ordering::Relaxed) {
+        return Err("sync_running");
+    }
+    let threads = host_state::lock(state).cloud_targets();
+    if send(WorkerCmd::SyncHistory { threads }) { Ok(()) } else { Err("worker_unavailable") }
+}
+
+pub fn cancel_group_sync() {
+    crate::history_sync::CANCEL.store(true, std::sync::atomic::Ordering::SeqCst);
+}
+
 /// What upstream's UI does when a conversation is opened (or "Tải thêm" is clicked):
 /// read the stored page from SQLite and, in the background, page more back from the server.
 /// Both answers come back as events and are merged by the host state.

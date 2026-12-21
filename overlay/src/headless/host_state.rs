@@ -82,6 +82,21 @@ impl State {
         self.seq
     }
 
+    /// Every conversation we hold, in the shape upstream's phone sync expects.
+    pub fn snapshot(&self) -> Vec<Thread> {
+        self.threads.values().cloned().collect()
+    }
+
+    /// (id, name, is_group) of the conversations whose history lives on the server: groups and
+    /// "Cloud của tôi", the same filter upstream's UI applies for its group/cloud sync.
+    pub fn cloud_targets(&self) -> Vec<(String, String, bool)> {
+        self.threads
+            .values()
+            .filter(|t| t.is_group || t.name.contains("Cloud của tôi"))
+            .map(|t| (t.id.clone(), t.name.clone(), t.is_group))
+            .collect()
+    }
+
     pub fn selected_target(&self) -> Option<(String, bool)> {
         let id = self.selected.as_ref()?;
         Some((id.clone(), self.threads.get(id).is_some_and(|t| t.is_group)))

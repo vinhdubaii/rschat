@@ -28,6 +28,14 @@ pub enum ClientMsg {
     OpenThread { thread_id: String, is_group: bool },
     /// "Load more" in an open conversation: reach further back than what is already held.
     LoadOlder { thread_id: String, is_group: bool },
+    /// Ask the phone to send recent personal and group messages (Sync V2/V1); needs a confirm there.
+    SyncPhone,
+    /// Cancel the running phone sync and send a fresh request.
+    ResendPhoneSync,
+    CancelPhoneSync,
+    /// Page group and Cloud history back from the server into the local store.
+    SyncGroups,
+    CancelGroupSync,
     Shutdown,
 }
 
@@ -139,6 +147,10 @@ pub enum HostMsg {
     LoggedOut,
     /// Stored history for a conversation could not be read.
     HistoryFailed { thread_id: String },
+    /// Progress of a bulk sync; `kind` is "phone" or "groups".
+    SyncProgress { kind: String, percent: u8, status: String },
+    /// A bulk sync ended; `error` is set when it failed.
+    SyncDone { kind: String, added: u64, cancelled: bool, error: Option<String> },
     /// A history load for one conversation ended (successfully or not). `reached_start` means
     /// there is nothing older on the server.
     HistoryDone { thread_id: String, completed: bool, reached_start: bool },

@@ -38,6 +38,8 @@ public abstract record HostMsg
                 "session_expired" => JsonSerializer.Deserialize<SessionExpiredMsg>(line, opt),
                 "session_unreachable" => JsonSerializer.Deserialize<SessionUnreachableMsg>(line, opt),
                 "logged_out" => new LoggedOutMsg(),
+                "sync_progress" => JsonSerializer.Deserialize<SyncProgressMsg>(line, opt),
+                "sync_done" => JsonSerializer.Deserialize<SyncDoneMsg>(line, opt),
                 "history_done" => JsonSerializer.Deserialize<HistoryDoneMsg>(line, opt),
                 "history_failed" => JsonSerializer.Deserialize<HistoryFailedMsg>(line, opt),
                 "unmapped" => JsonSerializer.Deserialize<UnmappedMsg>(line, opt),
@@ -67,6 +69,8 @@ public sealed record SessionExpiredMsg(string Message) : HostMsg;
 public sealed record SessionUnreachableMsg(string Message) : HostMsg;
 public sealed record LoggedOutMsg : HostMsg;
 public sealed record HistoryFailedMsg(string ThreadId) : HostMsg;
+public sealed record SyncProgressMsg(string Kind, int Percent, string Status) : HostMsg;
+public sealed record SyncDoneMsg(string Kind, long Added, bool Cancelled, string? Error) : HostMsg;
 public sealed record HistoryDoneMsg(string ThreadId, bool Completed, bool ReachedStart) : HostMsg;
 public sealed record UnmappedMsg(string Name) : HostMsg;
 
@@ -80,5 +84,10 @@ public static class Cmd
     public sealed record SendMessage(string ToId, string Text, bool IsGroup) { public string Type => "send_message"; }
     public sealed record OpenThread(string ThreadId, bool IsGroup) { public string Type => "open_thread"; }
     public sealed record LoadOlder(string ThreadId, bool IsGroup) { public string Type => "load_older"; }
+    public sealed record SyncPhone { public string Type => "sync_phone"; }
+    public sealed record ResendPhoneSync { public string Type => "resend_phone_sync"; }
+    public sealed record CancelPhoneSync { public string Type => "cancel_phone_sync"; }
+    public sealed record SyncGroups { public string Type => "sync_groups"; }
+    public sealed record CancelGroupSync { public string Type => "cancel_group_sync"; }
     public sealed record Shutdown { public string Type => "shutdown"; }
 }

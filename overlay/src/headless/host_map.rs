@@ -141,9 +141,17 @@ pub fn map_event(state: &Shared, ev: GuiEvent) -> Vec<HostMsg> {
             }
             None => vec![HostMsg::HistoryFailed { thread_id: request.thread_id().to_string() }],
         },
-        GuiEvent::PhoneSyncFinished { uin, threads, .. } => {
+        GuiEvent::PhoneSyncFinished {
+            uin, threads, added, cancelled, failure_reason, error, ..
+        } => {
             let epoch = crate::account_manager::account_epoch();
-            let out = threads_msg(state, "phone_sync", uin, epoch, threads, None);
+            let mut out = threads_msg(state, "phone_sync", uin, epoch, threads, None);
+            out.push(HostMsg::SyncDone {
+                kind: "phone".to_string(),
+                added: added as u64,
+                cancelled,
+                error: error.or_else(|| failure_reason.map(|r| format!("{r:?}"))),
+            });
             // Sync wrote new rows to SQLite: re-read the conversation the user is looking at.
             let open = host_state::lock(state).selected_target();
             if let Some((id, is_group)) = open {
@@ -163,7 +171,17 @@ pub fn map_event(state: &Shared, ev: GuiEvent) -> Vec<HostMsg> {
 
         GuiEvent::StatusUpdate(message) => vec![HostMsg::Status { message }],
         GuiEvent::HistoryStatusUpdate { text, .. } => vec![HostMsg::Status { message: text }],
-        GuiEvent::PhoneSyncProgress { status, .. } => vec![HostMsg::Status { message: status }],
+        GuiEvent::PhoneSyncProgress { progress, status, .. } => vec![HostMsg::SyncProgress {
+            kind: "phone".to_string(),
+            percent: (progress.clamp(0.0, 1.0) * 100.0).round() as u8,
+            status,
+        }],
+        GuiEvent::SyncFinished { added, errors, cancelled } => vec![HostMsg::SyncDone {
+            kind: "groups".to_string(),
+            added: added as u64,
+            cancelled,
+            error: errors.into_iter().next(),
+        }],
 
         GuiEvent::MessageSent { client_message_id, thread_id, text, msg_id } => {
             vec![HostMsg::MessageSent { thread_id, msg_id, client_message_id, text }]

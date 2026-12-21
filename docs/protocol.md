@@ -27,6 +27,8 @@ is not `hello` gets `{"type":"error","code":"unauthorized"}` and the host exits.
 | `refresh_threads` | |
 | `send_message` | `to_id` (<=64 chars), `text` (non-empty, <=20000 chars), `is_group` |
 | `open_thread` | `thread_id` (<=64 chars), `is_group`: send when a conversation is opened; the host reads the stored page and pages newer messages from the server |
+| `sync_phone` / `resend_phone_sync` / `cancel_phone_sync` | ask the phone for recent personal and group messages (Sync V2/V1; the phone must confirm); resend restarts it; cancel stops it |
+| `sync_groups` / `cancel_group_sync` | page group and Cloud history from the server into the local store |
 | `load_older` | `thread_id`, `is_group`: "load more", reaches further back than what is held |
 | `shutdown` | |
 
@@ -37,7 +39,7 @@ Anything else is rejected. There is deliberately no way to reach upstream's upda
 `ready` (`protocol`, `app_version`, `logged_in`, `uin`, `name`), `pong`, `error` (`code`),
 `qr` (`png_base64`), `qr_scanned`, `qr_failed`, `login_success`, `login_failed`, `threads`
 (`source`, `account`, `epoch`, `threads[]` with up to 50 newest messages each), `status`,
-`message_sent`, `send_failed`, `history_failed` (`thread_id`: stored history could not be read), `history_done` (`thread_id`, `completed`, `reached_start`: a history load for one conversation ended), `session_expired`, `session_unreachable`, `logged_out`, and
+`message_sent`, `send_failed`, `history_failed` (`thread_id`: stored history could not be read), `sync_progress` (`kind` = phone|groups, `percent`, `status`), `sync_done` (`kind`, `added`, `cancelled`, `error`), `history_done` (`thread_id`, `completed`, `reached_start`: a history load for one conversation ended), `session_expired`, `session_unreachable`, `logged_out`, and
 `unmapped` (`name` only) for upstream events that are not translated yet.
 
 A `threads` event always carries the **merged** conversations it touched (the host folds every

@@ -191,12 +191,30 @@ async fn handle<W: AsyncWrite + Unpin>(msg: ClientMsg, wr: &mut W, state: &Share
         ClientMsg::OpenThread { thread_id, is_group } => {
             return reply_if_unavailable(host_api::open_thread(state, &thread_id, is_group, false), wr).await;
         }
+        ClientMsg::SyncPhone => return reply_result(host_api::sync_phone(state, false), wr).await,
+        ClientMsg::ResendPhoneSync => return reply_result(host_api::sync_phone(state, true), wr).await,
+        ClientMsg::SyncGroups => return reply_result(host_api::sync_groups(state), wr).await,
+        ClientMsg::CancelPhoneSync => {
+            host_api::cancel_phone_sync();
+            return Ok(true);
+        }
+        ClientMsg::CancelGroupSync => {
+            host_api::cancel_group_sync();
+            return Ok(true);
+        }
         ClientMsg::LoadOlder { thread_id, is_group } => {
             return reply_if_unavailable(host_api::open_thread(state, &thread_id, is_group, true), wr).await;
         }
     };
     if !host_api::send(cmd) {
         write_msg(wr, &HostMsg::Error { code: "worker_unavailable".into() }).await?;
+    }
+    Ok(true)
+}
+
+async fn reply_result<W: AsyncWrite + Unpin>(res: Result<(), &'static str>, wr: &mut W) -> Result<bool> {
+    if let Err(code) = res {
+        write_msg(wr, &HostMsg::Error { code: code.into() }).await?;
     }
     Ok(true)
 }

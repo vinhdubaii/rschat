@@ -38,6 +38,8 @@ static class Decode
         Check(got[16].m is UnmappedMsg { Name: "CallStateChanged" }, "unmapped");
         Check(got[17].m is HistoryFailedMsg { ThreadId: "t1" }, "history_failed");
         Check(got[18].m is HistoryDoneMsg { ThreadId: "t1", Completed: true, ReachedStart: true }, "history_done");
+        Check(got[19].m is SyncProgressMsg { Kind: "phone", Percent: 70, Status: "Đang đồng bộ" }, "sync_progress");
+        Check(got[20].m is SyncDoneMsg { Kind: "groups", Added: 12, Cancelled: false, Error: null }, "sync_done");
 
         // Forward compatibility: unknown or malformed input must be ignored, not crash.
         Check(HostClient.Decode("{\"type\":\"from_the_future\",\"x\":1}") == null, "unknown type ignored");
@@ -48,7 +50,8 @@ static class Decode
         {
             new Cmd.Hello("tok", HostClient.Protocol), new Cmd.Ping(), new Cmd.RequestQr(),
             new Cmd.RefreshThreads(), new Cmd.SendMessage("123", "xin chào", false), new Cmd.OpenThread("t1", true),
-            new Cmd.LoadOlder("t1", false), new Cmd.Shutdown(),
+            new Cmd.LoadOlder("t1", false), new Cmd.SyncPhone(), new Cmd.ResendPhoneSync(),
+            new Cmd.CancelPhoneSync(), new Cmd.SyncGroups(), new Cmd.CancelGroupSync(), new Cmd.Shutdown(),
         };
         File.WriteAllLines(Path.Combine(dir, "client_cmds.ndjson"), cmds.Select(HostClient.Encode));
         Console.WriteLine(string.Join("\n", cmds.Select(HostClient.Encode)));

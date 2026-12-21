@@ -33,6 +33,16 @@ public sealed partial class Win : Window
         sendbtn.Content = Str.Send;
         retrybtn.Content = Str.Retry;
         olderbtn.Content = Str.Older;
+        syncbtn.Content = Str.SyncButton;
+        syncheader.Text = Str.SyncHeader;
+        closesyncbtn.Content = Str.Close;
+        phonetitle.Text = Str.PhoneTitle;
+        phonebtn.Content = Str.PhoneStart;
+        resendbtn.Content = Str.PhoneResend;
+        stopbtn.Content = Str.Stop;
+        groupstitle.Text = Str.GroupsTitle;
+        groupsbtn.Content = Str.GroupsStart;
+        stopgroupsbtn.Content = Str.Stop;
 
         // Status text is global but history status comes from many conversations at once, so it
         // expires on its own instead of staying on screen long after the work it described.
@@ -191,7 +201,28 @@ public sealed partial class Win : Window
                 break;
 
             case ErrorMsg e:
-                Warn(Str.HostError + e.Code, InfoBarSeverity.Error);
+                Warn(e.Code switch
+                {
+                    "phone_sync_running" => Str.PhoneRunning,
+                    "sync_running" => Str.GroupsRunning,
+                    _ => Str.HostError + e.Code,
+                }, InfoBarSeverity.Error);
+                break;
+
+            case SyncProgressMsg p:
+                syncbar.IsIndeterminate = false;
+                syncbar.Value = p.Percent;
+                syncstatus.Text = p.Status;
+                SetStatus(p.Status);
+                break;
+
+            case SyncDoneMsg d:
+                syncbar.IsIndeterminate = false;
+                syncbar.Value = d.Error == null && !d.Cancelled ? 100 : 0;
+                syncstatus.Text = d.Cancelled ? Str.SyncCancelled
+                    : d.Error != null ? Str.SyncFailed + d.Error
+                    : string.Format(Str.SyncOk, d.Added);
+                SetStatus(syncstatus.Text);
                 break;
 
             // PongMsg and UnmappedMsg need no UI.
@@ -296,6 +327,39 @@ public sealed partial class Win : Window
         _ = Fetch(cur, new Cmd.OpenThread(cur.Id, cur.IsGroup));
     }
 
+    // ---- bulk sync -----------------------------------------------------------------------
+
+    void sync_click(object sender, RoutedEventArgs e) =>
+        syncpanel.Visibility = syncpanel.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+
+    void closesync_click(object sender, RoutedEventArgs e) => syncpanel.Visibility = Visibility.Collapsed;
+
+    void phone_click(object sender, RoutedEventArgs e) => StartSync(new Cmd.SyncPhone(), Str.PhoneAsking);
+
+    void resend_click(object sender, RoutedEventArgs e) => StartSync(new Cmd.ResendPhoneSync(), Str.PhoneAsking);
+
+    void groups_click(object sender, RoutedEventArgs e) => StartSync(new Cmd.SyncGroups(), Str.GroupsStarted);
+
+    void stop_click(object sender, RoutedEventArgs e)
+    {
+        syncstatus.Text = Str.Stopping;
+        _ = Send(new Cmd.CancelPhoneSync());
+    }
+
+    void stopgroups_click(object sender, RoutedEventArgs e)
+    {
+        syncstatus.Text = Str.Stopping;
+        _ = Send(new Cmd.CancelGroupSync());
+    }
+
+    void StartSync(object cmd, string text)
+    {
+        syncbar.Value = 0;
+        syncbar.IsIndeterminate = true;
+        syncstatus.Text = text;
+        _ = Send(cmd);
+    }
+
     void older_click(object sender, RoutedEventArgs e)
     {
         if (cur == null || cur.Loading)
@@ -384,6 +448,8 @@ public sealed partial class Win : Window
     {
         loginpane.Visibility = Visibility.Visible;
         chatpane.Visibility = Visibility.Collapsed;
+        syncbtn.Visibility = Visibility.Collapsed;
+        syncpanel.Visibility = Visibility.Collapsed;
         logintitle.Text = title;
         loginhint.Text = hint;
         ring.IsActive = busy;
@@ -398,6 +464,7 @@ public sealed partial class Win : Window
             return;
         loginpane.Visibility = Visibility.Collapsed;
         chatpane.Visibility = Visibility.Visible;
+        syncbtn.Visibility = Visibility.Visible;
         ShowThread();
     }
 

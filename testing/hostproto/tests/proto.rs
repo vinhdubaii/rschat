@@ -10,6 +10,11 @@ fn parses_every_allowed_command() {
     assert_eq!(parse_client_line(br#"{"type":"request_qr"}"#).unwrap(), ClientMsg::RequestQr);
     assert_eq!(parse_client_line(br#"{"type":"refresh_threads"}"#).unwrap(), ClientMsg::RefreshThreads);
     assert_eq!(parse_client_line(br#"{"type":"shutdown"}"#).unwrap(), ClientMsg::Shutdown);
+    assert_eq!(parse_client_line(br#"{"type":"sync_phone"}"#).unwrap(), ClientMsg::SyncPhone);
+    assert_eq!(parse_client_line(br#"{"type":"resend_phone_sync"}"#).unwrap(), ClientMsg::ResendPhoneSync);
+    assert_eq!(parse_client_line(br#"{"type":"cancel_phone_sync"}"#).unwrap(), ClientMsg::CancelPhoneSync);
+    assert_eq!(parse_client_line(br#"{"type":"sync_groups"}"#).unwrap(), ClientMsg::SyncGroups);
+    assert_eq!(parse_client_line(br#"{"type":"cancel_group_sync"}"#).unwrap(), ClientMsg::CancelGroupSync);
     assert_eq!(
         parse_client_line(br#"{"type":"open_thread","thread_id":"t1","is_group":true}"#).unwrap(),
         ClientMsg::OpenThread { thread_id: "t1".into(), is_group: true }
@@ -97,6 +102,14 @@ fn host_messages_are_single_json_lines() {
     assert_eq!(
         HostMsg::HistoryDone { thread_id: "t1".into(), completed: false, reached_start: true }.to_line(),
         "{\"type\":\"history_done\",\"thread_id\":\"t1\",\"completed\":false,\"reached_start\":true}\n"
+    );
+    assert_eq!(
+        HostMsg::SyncProgress { kind: "phone".into(), percent: 70, status: "x".into() }.to_line(),
+        "{\"type\":\"sync_progress\",\"kind\":\"phone\",\"percent\":70,\"status\":\"x\"}\n"
+    );
+    assert_eq!(
+        HostMsg::SyncDone { kind: "groups".into(), added: 3, cancelled: false, error: Some("e".into()) }.to_line(),
+        "{\"type\":\"sync_done\",\"kind\":\"groups\",\"added\":3,\"cancelled\":false,\"error\":\"e\"}\n"
     );
     assert_eq!(HostMsg::Pong.to_line(), "{\"type\":\"pong\"}\n");
     assert_eq!(HostMsg::LoggedOut.to_line(), "{\"type\":\"logged_out\"}\n");

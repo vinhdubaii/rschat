@@ -30,6 +30,8 @@ fn main() {
         HostMsg::Unmapped { name: "CallStateChanged".into() },
         HostMsg::HistoryFailed { thread_id: "t1".into() },
         HostMsg::HistoryDone { thread_id: "t1".into(), completed: true, reached_start: true },
+        HostMsg::SyncProgress { kind: "phone".into(), percent: 70, status: "Đang đồng bộ".into() },
+        HostMsg::SyncDone { kind: "groups".into(), added: 12, cancelled: false, error: None },
     ];
     for m in all {
         print!("{}", m.to_line());
