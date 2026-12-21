@@ -7,7 +7,7 @@ namespace rschat;
 
 public sealed record MessageDto(string Id, string Sender, string Text, string Time, long Ts, bool IsOutgoing, string ClientMessageId);
 
-public sealed record ThreadDto(string Id, string Name, string Preview, string Time, string? Avatar, bool IsGroup, List<MessageDto> Messages);
+public sealed record ThreadDto(string Id, string Name, string Preview, string Time, string? Avatar, bool IsGroup, string? Badge, bool Pinned, bool Muted, bool Mention, List<MessageDto> Messages);
 
 /// Host -> front-end.
 public abstract record HostMsg

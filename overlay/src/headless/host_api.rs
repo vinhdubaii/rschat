@@ -65,6 +65,7 @@ pub fn open_thread(state: &Shared, thread_id: &str, is_group: bool, older: bool)
         let mut s = host_state::lock(state);
         if !older {
             s.selected = Some(thread_id.to_string());
+            s.mark_read(thread_id);
         }
         (s.uin.clone(), s.have(thread_id), s.next_seq())
     };

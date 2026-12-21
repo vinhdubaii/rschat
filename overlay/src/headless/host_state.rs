@@ -43,7 +43,10 @@ pub fn lock(s: &Shared) -> MutexGuard<'_, State> {
 impl State {
     /// Fold `updates` into the mirror and return the ids that were touched, in arrival order.
     /// Placeholder ids (empty or "0") are skipped, as upstream's own UI does.
-    pub fn apply(&mut self, updates: Vec<Thread>, window_edge: Option<i64>) -> Vec<String> {
+    ///
+    /// With `live`, new incoming messages in a conversation the user is not looking at count as
+    /// unread (upstream's own UI keeps that tally outside the merge, so it is redone here).
+    pub fn apply(&mut self, updates: Vec<Thread>, window_edge: Option<i64>, live: bool) -> Vec<String> {
         let mut seen = HashSet::new();
         let mut ids = Vec::new();
         for incoming in updates {
@@ -57,15 +60,41 @@ impl State {
                 id: id.clone(),
                 ..Default::default()
             });
+            let known: HashSet<String> = slot.messages.iter().map(|m| m.id.clone()).collect();
+            let was_empty = known.is_empty();
             merge_thread_into(slot, incoming, true);
             if let Some(edge) = window_edge {
                 trim_below_window(&mut slot.messages, edge);
+            }
+            let watching = self.selected.as_deref() == Some(id.as_str());
+            if live && !was_empty && !watching {
+                for m in &slot.messages {
+                    let counts = !m.is_outgoing
+                        && m.kind != crate::message_model::MessageKind::System
+                        && m.unread_policy.counts_unread();
+                    if counts && !m.id.is_empty() && !known.contains(&m.id) {
+                        slot.unread.unread_ids.insert(m.id.clone());
+                    }
+                }
             }
             if seen.insert(id.clone()) {
                 ids.push(id);
             }
         }
         ids
+    }
+
+    /// The user is looking at `id`: everything in it counts as read (locally only; no seen
+    /// receipt is sent, so the other side's "Đã xem" is not triggered).
+    pub fn mark_read(&mut self, id: &str) {
+        let Some(t) = self.threads.get_mut(id) else { return };
+        t.unread.read_visible(&t.messages);
+        if t.unread.last_seen_id.is_none() {
+            t.unread.last_seen_id = t.messages.iter().rev().find(|m| !m.id.is_empty()).map(|m| m.id.clone());
+        }
+        t.unread.unread_ids.clear();
+        t.unread.mention_ids.clear();
+        t.unread.marked_unread = false;
     }
 
     pub fn get(&self, id: &str) -> Option<&Thread> {

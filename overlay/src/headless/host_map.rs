@@ -30,6 +30,18 @@ fn display_text(m: &ChatMessage) -> String {
     String::new()
 }
 
+/// Upstream's rule for a sender being a name rather than an id or a placeholder.
+fn displayable_sender(raw: &str) -> String {
+    let t = raw.trim();
+    let ok = !t.is_empty()
+        && t != "0"
+        && !t.starts_with("Hội thoại ")
+        && !t.starts_with("Người dùng ")
+        && !t.bytes().all(|b| b.is_ascii_digit())
+        && !crate::sync_proto::is_opaque_global_sender_id(t);
+    if ok { t.to_string() } else { String::new() }
+}
+
 fn one_line(s: &str) -> String {
     s.lines().next().unwrap_or("").chars().take(80).collect()
 }
@@ -50,12 +62,16 @@ fn thread_dto(t: &Thread) -> ThreadDto {
         time: t.time.clone(),
         avatar: t.avatar.clone(),
         is_group: t.is_group,
+        badge: t.unread.badge(t.is_group),
+        pinned: t.presentation.pinned,
+        muted: t.presentation.muted || t.unread.is_muted(),
+        mention: t.unread.has_unread_mentions(),
         messages: msgs
             .into_iter()
             .skip(skip)
             .map(|m| MessageDto {
                 id: m.id.clone(),
-                sender: m.sender.clone(),
+                sender: displayable_sender(&m.sender),
                 text: display_text(m),
                 time: m.time.clone(),
                 ts: m.ts,
@@ -80,9 +96,15 @@ fn threads_msg(
     window_edge: Option<i64>,
 ) -> Vec<HostMsg> {
     let mut s = host_state::lock(state);
-    let ids = s.apply(updates, window_edge);
+    let ids = s.apply(updates, window_edge, source == "live");
     if ids.is_empty() {
         return Vec::new();
+    }
+    // Messages that arrive in the conversation being viewed are read as they land.
+    if let Some(open) = s.selected.clone() {
+        if ids.contains(&open) {
+            s.mark_read(&open);
+        }
     }
     vec![HostMsg::Threads {
         source: source.to_string(),

@@ -20,12 +20,17 @@ public abstract class Obs : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
         return true;
     }
+
+    /// For properties computed from others.
+    protected void Raise(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
 
 /// One chat message. Immutable: a changed message arrives as a new item.
 public sealed class MessageItem
 {
-    public MessageItem(MessageDto d)
+    /// `prev` is the message right before this one in the list; it decides whether this one
+    /// starts a new day (date header) or a new run from the same sender (name label).
+    public MessageItem(MessageDto d, bool group, MessageItem? prev)
     {
         Id = d.Id;
         ClientId = d.ClientMessageId;
@@ -34,7 +39,21 @@ public sealed class MessageItem
         Time = d.Time;
         Ts = d.Ts;
         Out = d.IsOutgoing;
+        Sender = d.Sender;
+
+        Day = TextUtil.LocalDay(d.Ts);
+        var newday = Day != null && prev?.Day != Day;
+        Header = newday ? TextUtil.DayLabel(Day!.Value, DateTime.Today) : "";
+        ShowSender = group && !d.IsOutgoing && d.Sender.Length > 0
+            && (newday || prev == null || prev.Out || prev.Sender != d.Sender);
     }
+
+    public DateTime? Day { get; }
+    public string Sender { get; }
+    public string Header { get; }
+    public bool ShowSender { get; }
+    public Visibility HeaderVis => Header.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility SenderVis => ShowSender ? Visibility.Visible : Visibility.Collapsed;
 
     public string Id { get; }
     public string ClientId { get; }
@@ -51,6 +70,10 @@ public sealed class ThreadItem : Obs
     string time = "";
     string? avatarurl;
     ImageSource? avatar;
+    string? badge;
+    bool pinned;
+    bool muted;
+    bool mention;
 
     public ThreadItem(string id)
     {
@@ -72,6 +95,54 @@ public sealed class ThreadItem : Obs
     public string Time { get => time; private set => Set(ref time, value); }
     public ImageSource? Avatar { get => avatar; private set => Set(ref avatar, value); }
 
+    // Unread badge: null = none, "" = a plain dot (muted or marked unread), else the count.
+    public string? Badge
+    {
+        get => badge;
+        private set
+        {
+            if (Set(ref badge, value))
+            {
+                Raise(nameof(BadgeVis));
+                Raise(nameof(BadgeText));
+            }
+        }
+    }
+
+    public bool Pinned
+    {
+        get => pinned;
+        private set { if (Set(ref pinned, value)) Raise(nameof(PinVis)); }
+    }
+
+    public bool Muted
+    {
+        get => muted;
+        private set
+        {
+            if (Set(ref muted, value))
+            {
+                Raise(nameof(MuteVis));
+                Raise(nameof(BadgeOpacity));
+            }
+        }
+    }
+
+    public bool Mention
+    {
+        get => mention;
+        private set { if (Set(ref mention, value)) Raise(nameof(BadgeText)); }
+    }
+
+    public Visibility BadgeVis => Badge != null ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility PinVis => Pinned ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility MuteVis => Muted ? Visibility.Visible : Visibility.Collapsed;
+    public double BadgeOpacity => Muted ? 0.45 : 1.0;
+    public string BadgeText => Badge == null ? "" : Mention && Badge.Length > 0 ? "@" + Badge : Badge;
+
+    /// The conversation is open, so nothing in it is unread any more.
+    public void ClearBadge() => Badge = null;
+
     /// Applies a snapshot from the host. Returns true when the visible messages changed.
     public bool Update(ThreadDto d)
     {
@@ -79,6 +150,10 @@ public sealed class ThreadItem : Obs
         Preview = d.Preview;
         Time = d.Time;
         IsGroup = d.IsGroup;
+        Pinned = d.Pinned;
+        Muted = d.Muted;
+        Mention = d.Mention;
+        Badge = d.Badge;
 
         if (d.Avatar != avatarurl)
         {
@@ -95,8 +170,13 @@ public sealed class ThreadItem : Obs
             return false;
 
         Messages.Clear();
+        MessageItem? prev = null;
         foreach (var m in d.Messages)
-            Messages.Add(new MessageItem(m));
+        {
+            var item = new MessageItem(m, IsGroup, prev);
+            Messages.Add(item);
+            prev = item;
+        }
         return true;
     }
 
@@ -107,7 +187,8 @@ public sealed class ThreadItem : Obs
             if (x.Id == m.MsgId || (m.ClientMessageId.Length > 0 && x.ClientId == m.ClientMessageId))
                 return false;
         var ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        Messages.Add(new MessageItem(new MessageDto(m.MsgId, "", m.Text, DateTime.Now.ToString("HH:mm"), ts, true, m.ClientMessageId)));
+        var dto = new MessageDto(m.MsgId, "", m.Text, DateTime.Now.ToString("HH:mm"), ts, true, m.ClientMessageId);
+        Messages.Add(new MessageItem(dto, IsGroup, Messages.Count > 0 ? Messages[^1] : null));
         Stamp = Math.Max(Stamp, ts);
         Preview = m.Text;
         return true;

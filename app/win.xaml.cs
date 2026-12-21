@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage.Streams;
 
 namespace rschat;
@@ -33,6 +34,7 @@ public sealed partial class Win : Window
         sendbtn.Content = Str.Send;
         retrybtn.Content = Str.Retry;
         olderbtn.Content = Str.Older;
+        searchbox.PlaceholderText = Str.SearchHint;
         syncbtn.Content = Str.SyncButton;
         syncheader.Text = Str.SyncHeader;
         closesyncbtn.Content = Str.Close;
@@ -271,11 +273,13 @@ public sealed partial class Win : Window
                 }
                 if (it.Update(d) && it == cur)
                     curchanged = true;
+                if (it == cur)
+                    it.ClearBadge(); // being read as it arrives
             }
 
             // Snapshots can be partial, so we only ever add or update; newest activity goes first.
             // OrderByDescending is stable, which keeps threads without a timestamp where they were.
-            var want = threads.OrderByDescending(x => x.Stamp).ToList();
+            var want = threads.OrderByDescending(x => x.Pinned).ThenByDescending(x => x.Stamp).ToList();
             for (var i = 0; i < want.Count; i++)
             {
                 var at = threads.IndexOf(want[i]);
@@ -283,9 +287,9 @@ public sealed partial class Win : Window
                     threads.Move(at, i);
             }
 
-            // Moving items can drop the selection; put it back without reacting to it.
-            if (cur != null && threadlist.SelectedItem != cur)
-                threadlist.SelectedItem = cur;
+            // Rebuilds the filtered view when a search is active, then puts the selection back
+            // (moving items can drop it) without reacting to it.
+            ApplyFilter();
 
             if (cur != null)
                 chattitle.Text = cur.Name;
@@ -322,9 +326,52 @@ public sealed partial class Win : Window
 
         // Stored messages and anything newer are only fetched when a conversation is opened;
         // the host answers with `threads` events that fill msglist, then `history_done`.
+        cur.ClearBadge();
         cur.Loading = true;
         RefreshLoading();
         _ = Fetch(cur, new Cmd.OpenThread(cur.Id, cur.IsGroup));
+    }
+
+    // ---- search and copy -----------------------------------------------------------------
+
+    void search_changed(object sender, TextChangedEventArgs e) => ApplyFilter();
+
+    /// Shows all conversations, or only those whose name matches the search box (ignoring case
+    /// and diacritics), and keeps the open conversation selected when it is still listed.
+    void ApplyFilter()
+    {
+        var was = syncing;
+        syncing = true;
+        try
+        {
+            var q = TextUtil.Fold(searchbox.Text.Trim());
+            if (q.Length == 0)
+            {
+                if (!ReferenceEquals(threadlist.ItemsSource, threads))
+                    threadlist.ItemsSource = threads;
+            }
+            else
+            {
+                threadlist.ItemsSource = new ObservableCollection<ThreadItem>(
+                    threads.Where(t => TextUtil.Fold(t.Name).Contains(q)));
+            }
+
+            if (cur != null && threadlist.Items.Contains(cur) && threadlist.SelectedItem != cur)
+                threadlist.SelectedItem = cur;
+        }
+        finally
+        {
+            syncing = was;
+        }
+    }
+
+    void copy_click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: string text })
+            return;
+        var pack = new DataPackage();
+        pack.SetText(text);
+        Clipboard.SetContent(pack);
     }
 
     // ---- bulk sync -----------------------------------------------------------------------

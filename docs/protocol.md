@@ -43,7 +43,7 @@ Anything else is rejected. There is deliberately no way to reach upstream's upda
 `unmapped` (`name` only) for upstream events that are not translated yet.
 
 A `threads` event always carries the **merged** conversations it touched (the host folds every
-upstream delivery into its own copy with upstream's `merge_thread_into`), each with up to 100 of the
+upstream delivery into its own copy with upstream's `merge_thread_into`), each with `badge` (null = none, "" = dot, else the count), `pinned`, `muted`, `mention` and up to 100 of the
 newest messages in ascending time order. The front-end may therefore replace a conversation's
 messages with what it receives. `source` says where the delivery came from (`threads`, `sync`,
 `startup`, `live`, `history`, `local`, `phone_sync`).

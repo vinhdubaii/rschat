@@ -8,7 +8,8 @@ fn main() {
     };
     let thread = ThreadDto {
         id: "t1".into(), name: "Nhóm A".into(), preview: "xin chào".into(), time: "10:05".into(),
-        avatar: Some("https://example.invalid/a.png".into()), is_group: true, messages: vec![msg],
+        avatar: Some("https://example.invalid/a.png".into()), is_group: true,
+        badge: Some("3".into()), pinned: true, muted: false, mention: true, messages: vec![msg],
     };
     let all = vec![
         HostMsg::Ready { protocol: 1, app_version: "0.1.9".into(), logged_in: true, uin: Some("123".into()), name: Some("An".into()) },

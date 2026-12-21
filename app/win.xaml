@@ -12,29 +12,52 @@
     <Grid>
         <Grid.Resources>
             <DataTemplate x:Key="outtpl" x:DataType="local:MessageItem">
-                <Border HorizontalAlignment="Right" MaxWidth="480" Margin="12,3" Padding="12,8"
-                        CornerRadius="8" Background="{ThemeResource AccentFillColorDefaultBrush}">
-                    <StackPanel>
-                        <TextBlock Text="{x:Bind Text}" TextWrapping="Wrap" IsTextSelectionEnabled="True"
-                                   Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
-                        <TextBlock Text="{x:Bind Time}" HorizontalAlignment="Right"
-                                   Style="{StaticResource CaptionTextBlockStyle}"
-                                   Foreground="{ThemeResource TextOnAccentFillColorSecondaryBrush}" />
-                    </StackPanel>
-                </Border>
+                <StackPanel>
+                    <TextBlock Text="{x:Bind Header}" Visibility="{x:Bind HeaderVis}" HorizontalAlignment="Center"
+                               Margin="0,10,0,6" Style="{StaticResource CaptionTextBlockStyle}"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <Border HorizontalAlignment="Right" MaxWidth="480" Margin="12,3" Padding="12,8"
+                            CornerRadius="8" Background="{ThemeResource AccentFillColorDefaultBrush}">
+                        <Border.ContextFlyout>
+                            <MenuFlyout>
+                                <MenuFlyoutItem Text="Sao chép" Tag="{x:Bind Text}" Click="copy_click" />
+                            </MenuFlyout>
+                        </Border.ContextFlyout>
+                        <StackPanel>
+                            <TextBlock local:Linkify.Text="{x:Bind Text}" TextWrapping="Wrap"
+                                       Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                            <TextBlock Text="{x:Bind Time}" HorizontalAlignment="Right"
+                                       Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource TextOnAccentFillColorSecondaryBrush}" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
             </DataTemplate>
 
             <DataTemplate x:Key="intpl" x:DataType="local:MessageItem">
-                <Border HorizontalAlignment="Left" MaxWidth="480" Margin="12,3" Padding="12,8"
-                        CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
-                    <StackPanel>
-                        <TextBlock Text="{x:Bind Text}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
-                        <TextBlock Text="{x:Bind Time}" HorizontalAlignment="Right"
-                                   Style="{StaticResource CaptionTextBlockStyle}"
-                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    </StackPanel>
-                </Border>
+                <StackPanel>
+                    <TextBlock Text="{x:Bind Header}" Visibility="{x:Bind HeaderVis}" HorizontalAlignment="Center"
+                               Margin="0,10,0,6" Style="{StaticResource CaptionTextBlockStyle}"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <Border HorizontalAlignment="Left" MaxWidth="480" Margin="12,3" Padding="12,8"
+                            CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                        <Border.ContextFlyout>
+                            <MenuFlyout>
+                                <MenuFlyoutItem Text="Sao chép" Tag="{x:Bind Text}" Click="copy_click" />
+                            </MenuFlyout>
+                        </Border.ContextFlyout>
+                        <StackPanel>
+                            <TextBlock Text="{x:Bind Sender}" Visibility="{x:Bind SenderVis}" TextTrimming="CharacterEllipsis"
+                                       Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold"
+                                       Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                            <TextBlock local:Linkify.Text="{x:Bind Text}" TextWrapping="Wrap" />
+                            <TextBlock Text="{x:Bind Time}" HorizontalAlignment="Right"
+                                       Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
             </DataTemplate>
 
             <local:MsgSelector x:Key="msgsel" Out="{StaticResource outtpl}" In="{StaticResource intpl}" />
@@ -81,7 +104,13 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <ListView x:Name="threadlist" Grid.Column="0" SelectionChanged="thread_selected">
+            <Grid Grid.Column="0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <TextBox x:Name="searchbox" Grid.Row="0" Margin="8,4,8,8" TextChanged="search_changed" />
+            <ListView x:Name="threadlist" Grid.Row="1" SelectionChanged="thread_selected">
                 <ListView.ItemTemplate>
                     <DataTemplate x:DataType="local:ThreadItem">
                         <Grid Padding="4,8" ColumnSpacing="12">
@@ -100,13 +129,29 @@
                                            TextTrimming="CharacterEllipsis"
                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                             </StackPanel>
-                            <TextBlock Grid.Column="2" Text="{x:Bind Time, Mode=OneWay}" VerticalAlignment="Top"
-                                       Style="{StaticResource CaptionTextBlockStyle}"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <StackPanel Grid.Column="2" VerticalAlignment="Top" HorizontalAlignment="Right" Spacing="4">
+                                <TextBlock Text="{x:Bind Time, Mode=OneWay}" HorizontalAlignment="Right"
+                                           Style="{StaticResource CaptionTextBlockStyle}"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right">
+                                    <FontIcon Glyph="&#xE718;" FontSize="12" Visibility="{x:Bind PinVis, Mode=OneWay}"
+                                              Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <FontIcon Glyph="&#xE74F;" FontSize="12" Visibility="{x:Bind MuteVis, Mode=OneWay}"
+                                              Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <Border Visibility="{x:Bind BadgeVis, Mode=OneWay}" Opacity="{x:Bind BadgeOpacity, Mode=OneWay}"
+                                            MinWidth="18" Height="18" CornerRadius="9" Padding="5,0"
+                                            Background="{ThemeResource AccentFillColorDefaultBrush}">
+                                        <TextBlock Text="{x:Bind BadgeText, Mode=OneWay}" FontSize="11"
+                                                   VerticalAlignment="Center" HorizontalAlignment="Center"
+                                                   Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                                    </Border>
+                                </StackPanel>
+                            </StackPanel>
                         </Grid>
                     </DataTemplate>
                 </ListView.ItemTemplate>
             </ListView>
+            </Grid>
 
             <Grid Grid.Column="1">
                 <TextBlock x:Name="nothread" HorizontalAlignment="Center" VerticalAlignment="Center"

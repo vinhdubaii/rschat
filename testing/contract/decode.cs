@@ -25,7 +25,7 @@ static class Decode
         var th = got[9].m as ThreadsMsg;
         Check(th is { Source: "live", Account: "123", Epoch: 18446744073709551000UL }, "threads header");
         var t = th?.Threads[0];
-        Check(t is { Id: "t1", Name: "Nhóm A", IsGroup: true, Avatar: "https://example.invalid/a.png" }, "thread fields");
+        Check(t is { Id: "t1", Name: "Nhóm A", IsGroup: true, Avatar: "https://example.invalid/a.png", Badge: "3", Pinned: true, Muted: false, Mention: true }, "thread fields incl. badge/pinned/muted/mention");
         var msg = t?.Messages[0];
         Check(msg is { Id: "m1", IsOutgoing: true, Ts: 1766000000123, ClientMessageId: "c-9" }, "message fields");
         Check(msg?.Text == "xin chào \"bạn\"\nhai dòng", "message text with quotes + newline survived NDJSON");

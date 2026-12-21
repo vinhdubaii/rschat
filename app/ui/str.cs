@@ -37,6 +37,9 @@ static class Str
     public const string SyncFailed = "Đồng bộ không thành công: ";
     public const string PhoneRunning = "Đồng bộ từ điện thoại đang chạy.";
     public const string GroupsRunning = "Đồng bộ Nhóm và Cloud đang chạy.";
+    public const string SearchHint = "Tìm hội thoại…";
+    public const string Today = "Hôm nay";
+    public const string Yesterday = "Hôm qua";
     public const string Older = "Tải thêm";
     public const string ReachedStart = "Đã tới tin nhắn đầu tiên của hội thoại.";
     public const string EmptyGroup = "Chưa có tin nhắn nào được lưu cho hội thoại này.";

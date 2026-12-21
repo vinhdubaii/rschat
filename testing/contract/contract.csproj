@@ -12,5 +12,6 @@
     <Compile Include="../../app/host/proto.cs" />
     <Compile Include="../../app/host/client.cs" />
     <Compile Include="../../app/ui/str.cs" />
+    <Compile Include="../../app/ui/textutil.cs" />
   </ItemGroup>
 </Project>

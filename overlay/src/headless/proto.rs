@@ -101,6 +101,7 @@ pub fn token_matches(expected: &str, got: &str) -> bool {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct MessageDto {
     pub id: String,
+    /// Display name of the sender, or empty when upstream only knows an opaque id.
     pub sender: String,
     pub text: String,
     pub time: String,
@@ -117,6 +118,12 @@ pub struct ThreadDto {
     pub time: String,
     pub avatar: Option<String>,
     pub is_group: bool,
+    /// Unread badge: `None` = no badge, `Some("")` = a dot (muted or marked unread), else the count.
+    pub badge: Option<String>,
+    pub pinned: bool,
+    pub muted: bool,
+    /// An unread message mentions the user.
+    pub mention: bool,
     pub messages: Vec<MessageDto>,
 }
 
