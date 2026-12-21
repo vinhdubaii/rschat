@@ -78,9 +78,22 @@ def code_only(text):
     return re.sub(r'"(?:\\.|[^"\\\n])*"', '""', text)
 
 
+# Names that exist in two imported namespaces at once; using either bare is error CS0104.
+AMBIGUOUS = {
+    ("Microsoft.UI.Dispatching", "Windows.System"): ["DispatcherQueue", "DispatcherQueueTimer", "DispatcherQueueHandler"],
+}
+
+
 def check_usings(path, text, errors):
     code = code_only(text)
     imported = set(re.findall(r"^\s*using\s+([\w.]+)\s*;", text, flags=re.M))
+    for (ns_a, ns_b), names in AMBIGUOUS.items():
+        if ns_a in imported and ns_b in imported:
+            for n in names:
+                # `DispatcherQueue.` is also the Window property, which wins over any type; only
+                # the type names that cannot be properties are reported.
+                if n != "DispatcherQueue" and re.search(rf"(?<![\w.]){n}\b", code):
+                    errors.append(f"{path.name}: `{n}` is ambiguous between {ns_a} and {ns_b}; drop one using or qualify it")
     for tname, ns in TYPE_NS.items():
         if re.search(rf"(?<![\w.]){tname}\b", code) and ns not in imported:
             errors.append(f"{path.name}: uses {tname} but is missing `using {ns};`")

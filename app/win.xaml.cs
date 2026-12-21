@@ -5,7 +5,6 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Storage.Streams;
-using Windows.System;
 
 namespace rschat;
 
@@ -361,7 +360,8 @@ public sealed partial class Win : Window
 
     void input_key(object sender, KeyRoutedEventArgs e)
     {
-        if (e.Key != VirtualKey.Enter)
+        // Qualified on purpose: importing Windows.System makes DispatcherQueue* names ambiguous.
+        if (e.Key != Windows.System.VirtualKey.Enter)
             return;
         e.Handled = true;
         _ = SendText();
