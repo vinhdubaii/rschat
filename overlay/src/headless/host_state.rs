@@ -16,6 +16,9 @@ pub struct State {
     pub uin: String,
     /// Conversation the front-end has open, so a finished sync can reload it.
     pub selected: Option<String>,
+    /// Conversations whose history walk hit the very first message; reported with the next
+    /// "load finished" so the front-end gets one message instead of two.
+    pub reached_start: HashSet<String>,
     threads: HashMap<String, Thread>,
     seq: u64,
 }
@@ -26,6 +29,7 @@ pub fn new_shared(uin: &str) -> Shared {
     Arc::new(Mutex::new(State {
         uin: uin.to_string(),
         selected: None,
+        reached_start: HashSet::new(),
         threads: HashMap::new(),
         seq: 0,
     }))

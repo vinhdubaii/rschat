@@ -139,6 +139,9 @@ pub enum HostMsg {
     LoggedOut,
     /// Stored history for a conversation could not be read.
     HistoryFailed { thread_id: String },
+    /// A history load for one conversation ended (successfully or not). `reached_start` means
+    /// there is nothing older on the server.
+    HistoryDone { thread_id: String, completed: bool, reached_start: bool },
     /// An upstream event this host does not translate yet (name only, never the payload).
     Unmapped { name: String },
 }

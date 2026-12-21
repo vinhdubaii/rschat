@@ -38,6 +38,7 @@ public abstract record HostMsg
                 "session_expired" => JsonSerializer.Deserialize<SessionExpiredMsg>(line, opt),
                 "session_unreachable" => JsonSerializer.Deserialize<SessionUnreachableMsg>(line, opt),
                 "logged_out" => new LoggedOutMsg(),
+                "history_done" => JsonSerializer.Deserialize<HistoryDoneMsg>(line, opt),
                 "history_failed" => JsonSerializer.Deserialize<HistoryFailedMsg>(line, opt),
                 "unmapped" => JsonSerializer.Deserialize<UnmappedMsg>(line, opt),
                 _ => null,
@@ -66,6 +67,7 @@ public sealed record SessionExpiredMsg(string Message) : HostMsg;
 public sealed record SessionUnreachableMsg(string Message) : HostMsg;
 public sealed record LoggedOutMsg : HostMsg;
 public sealed record HistoryFailedMsg(string ThreadId) : HostMsg;
+public sealed record HistoryDoneMsg(string ThreadId, bool Completed, bool ReachedStart) : HostMsg;
 public sealed record UnmappedMsg(string Name) : HostMsg;
 
 /// Front-end -> host. The `Type` property is what lands in the JSON "type" field.

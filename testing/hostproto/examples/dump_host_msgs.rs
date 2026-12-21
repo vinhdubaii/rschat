@@ -29,6 +29,7 @@ fn main() {
         HostMsg::LoggedOut,
         HostMsg::Unmapped { name: "CallStateChanged".into() },
         HostMsg::HistoryFailed { thread_id: "t1".into() },
+        HostMsg::HistoryDone { thread_id: "t1".into(), completed: true, reached_start: true },
     ];
     for m in all {
         print!("{}", m.to_line());

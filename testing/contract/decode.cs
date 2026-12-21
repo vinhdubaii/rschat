@@ -37,6 +37,7 @@ static class Decode
         Check(got[15].m is LoggedOutMsg, "logged_out");
         Check(got[16].m is UnmappedMsg { Name: "CallStateChanged" }, "unmapped");
         Check(got[17].m is HistoryFailedMsg { ThreadId: "t1" }, "history_failed");
+        Check(got[18].m is HistoryDoneMsg { ThreadId: "t1", Completed: true, ReachedStart: true }, "history_done");
 
         // Forward compatibility: unknown or malformed input must be ignored, not crash.
         Check(HostClient.Decode("{\"type\":\"from_the_future\",\"x\":1}") == null, "unknown type ignored");

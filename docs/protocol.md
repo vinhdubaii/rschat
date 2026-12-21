@@ -37,7 +37,7 @@ Anything else is rejected. There is deliberately no way to reach upstream's upda
 `ready` (`protocol`, `app_version`, `logged_in`, `uin`, `name`), `pong`, `error` (`code`),
 `qr` (`png_base64`), `qr_scanned`, `qr_failed`, `login_success`, `login_failed`, `threads`
 (`source`, `account`, `epoch`, `threads[]` with up to 50 newest messages each), `status`,
-`message_sent`, `send_failed`, `history_failed` (`thread_id`: stored history could not be read), `session_expired`, `session_unreachable`, `logged_out`, and
+`message_sent`, `send_failed`, `history_failed` (`thread_id`: stored history could not be read), `history_done` (`thread_id`, `completed`, `reached_start`: a history load for one conversation ended), `session_expired`, `session_unreachable`, `logged_out`, and
 `unmapped` (`name` only) for upstream events that are not translated yet.
 
 A `threads` event always carries the **merged** conversations it touched (the host folds every

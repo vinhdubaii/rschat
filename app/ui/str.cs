@@ -20,6 +20,10 @@ static class Str
     public const string Send = "Gửi";
     public const string SendFailed = "Gửi tin nhắn không thành công: ";
     public const string HistoryFailed = "Không tải được tin nhắn đã lưu. Chọn lại hội thoại để thử lại.";
+    public const string Older = "Tải thêm";
+    public const string ReachedStart = "Đã tới tin nhắn đầu tiên của hội thoại.";
+    public const string EmptyGroup = "Chưa có tin nhắn nào được lưu cho hội thoại này.";
+    public const string EmptyDirect = "Chưa có tin nhắn đã lưu cho hội thoại 1-1 này. Tin nhắn cũ của hội thoại 1-1 không lấy được từ máy chủ, chỉ có thể lấy bằng đồng bộ từ điện thoại (RS Chat chưa hỗ trợ).";
     public const string NoText = "[Nội dung không hiển thị được]";
     public const string Unreachable = "Không kết nối được máy chủ, đang thử lại.";
     public const string HostError = "Lỗi từ lõi: ";

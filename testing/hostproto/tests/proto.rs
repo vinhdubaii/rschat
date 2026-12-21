@@ -94,6 +94,10 @@ fn host_messages_are_single_json_lines() {
         HostMsg::HistoryFailed { thread_id: "t1".into() }.to_line(),
         "{\"type\":\"history_failed\",\"thread_id\":\"t1\"}\n"
     );
+    assert_eq!(
+        HostMsg::HistoryDone { thread_id: "t1".into(), completed: false, reached_start: true }.to_line(),
+        "{\"type\":\"history_done\",\"thread_id\":\"t1\",\"completed\":false,\"reached_start\":true}\n"
+    );
     assert_eq!(HostMsg::Pong.to_line(), "{\"type\":\"pong\"}\n");
     assert_eq!(HostMsg::LoggedOut.to_line(), "{\"type\":\"logged_out\"}\n");
     assert_eq!(

@@ -33,6 +33,7 @@ TYPE_NS = {
     "KeyRoutedEventArgs": "Microsoft.UI.Xaml.Input",
     "BitmapImage": "Microsoft.UI.Xaml.Media.Imaging",
     "ImageSource": "Microsoft.UI.Xaml.Media",
+    "DispatcherQueueTimer": "Microsoft.UI.Dispatching",
     "Window": "Microsoft.UI.Xaml",
     "WindowEventArgs": "Microsoft.UI.Xaml",
     "Application": "Microsoft.UI.Xaml",

@@ -116,8 +116,18 @@
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <TextBlock x:Name="chattitle" Grid.Row="0" Margin="16,10" TextTrimming="CharacterEllipsis"
-                               Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <Grid Grid.Row="0" Margin="16,10" ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="chattitle" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                   Style="{StaticResource SubtitleTextBlockStyle}" />
+                        <ProgressRing x:Name="loadring" Grid.Column="1" Width="20" Height="20" IsActive="False"
+                                      Visibility="Collapsed" VerticalAlignment="Center" />
+                        <Button x:Name="olderbtn" Grid.Column="2" Click="older_click" />
+                    </Grid>
 
                     <ListView x:Name="msglist" Grid.Row="1" SelectionMode="None"
                               ItemTemplateSelector="{StaticResource msgsel}">
@@ -129,6 +139,10 @@
                             </Style>
                         </ListView.ItemContainerStyle>
                     </ListView>
+
+                    <TextBlock x:Name="emptyhint" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               MaxWidth="420" TextWrapping="Wrap" TextAlignment="Center" Visibility="Collapsed"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
 
                     <Grid Grid.Row="2" Margin="12" ColumnSpacing="8">
                         <Grid.ColumnDefinitions>

@@ -59,6 +59,9 @@ public sealed class ThreadItem : Obs
 
     public string Id { get; }
     public bool IsGroup { get; private set; }
+
+    /// True from opening the conversation until the host reports its history load finished.
+    public bool Loading { get; set; }
     public ObservableCollection<MessageItem> Messages { get; } = new();
 
     /// Timestamp of the newest known message; the list is ordered by it.

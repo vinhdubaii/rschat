@@ -152,6 +152,15 @@ pub fn map_event(state: &Shared, ev: GuiEvent) -> Vec<HostMsg> {
             out
         }
 
+        GuiEvent::HistoryReachedStart { thread_id, .. } => {
+            host_state::lock(state).reached_start.insert(thread_id);
+            Vec::new()
+        }
+        GuiEvent::HistoryLoadFinished { thread_id, completed, .. } => {
+            let reached_start = host_state::lock(state).reached_start.remove(&thread_id);
+            vec![HostMsg::HistoryDone { thread_id, completed, reached_start }]
+        }
+
         GuiEvent::StatusUpdate(message) => vec![HostMsg::Status { message }],
         GuiEvent::HistoryStatusUpdate { text, .. } => vec![HostMsg::Status { message: text }],
         GuiEvent::PhoneSyncProgress { status, .. } => vec![HostMsg::Status { message: status }],

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -16,6 +17,7 @@ public sealed partial class Win : Window
     readonly Dictionary<string, ThreadItem> byid = new();
     HostClient? host;
     ThreadItem? cur;
+    DispatcherQueueTimer? statustimer;
     bool syncing;
     bool closing;
 
@@ -31,6 +33,14 @@ public sealed partial class Win : Window
         input.PlaceholderText = Str.TypeHint;
         sendbtn.Content = Str.Send;
         retrybtn.Content = Str.Retry;
+        olderbtn.Content = Str.Older;
+
+        // Status text is global but history status comes from many conversations at once, so it
+        // expires on its own instead of staying on screen long after the work it described.
+        statustimer = DispatcherQueue.CreateTimer();
+        statustimer.Interval = TimeSpan.FromSeconds(10);
+        statustimer.IsRepeating = false;
+        statustimer.Tick += (_, _) => statusline.Text = "";
 
         Closed += on_closed;
         _ = Start();
@@ -69,7 +79,7 @@ public sealed partial class Win : Window
         host = null;
         if (h != null)
             _ = h.DisposeAsync().AsTask();
-        statusline.Text = "";
+        SetStatus("");
         ShowLogin(Str.DownTitle, why, busy: false, retry: true, qr: false);
     }
 
@@ -146,7 +156,7 @@ public sealed partial class Win : Window
                 break;
 
             case StatusMsg s:
-                statusline.Text = s.Message;
+                SetStatus(s.Message);
                 break;
 
             case MessageSentMsg s:
@@ -154,8 +164,17 @@ public sealed partial class Win : Window
                     ScrollBottom();
                 break;
 
-            case HistoryFailedMsg:
+            case HistoryFailedMsg f:
+                EndLoading(f.ThreadId);
                 Warn(Str.HistoryFailed, InfoBarSeverity.Warning);
+                break;
+
+            case HistoryDoneMsg d:
+                EndLoading(d.ThreadId);
+                if (d.ReachedStart && cur != null && cur.Id == d.ThreadId)
+                    SetStatus(Str.ReachedStart);
+                else if (statusline.Text.StartsWith("⏳"))
+                    SetStatus("");
                 break;
 
             case SendFailedMsg f:
@@ -242,6 +261,7 @@ public sealed partial class Win : Window
                 chattitle.Text = cur.Name;
             if (curchanged)
                 ScrollBottom();
+            RefreshLoading();
         }
         finally
         {
@@ -271,8 +291,60 @@ public sealed partial class Win : Window
         input.Focus(FocusState.Programmatic);
 
         // Stored messages and anything newer are only fetched when a conversation is opened;
-        // the host answers with `threads` events that fill msglist.
-        _ = Send(new Cmd.OpenThread(cur.Id, cur.IsGroup));
+        // the host answers with `threads` events that fill msglist, then `history_done`.
+        cur.Loading = true;
+        RefreshLoading();
+        _ = Fetch(cur, new Cmd.OpenThread(cur.Id, cur.IsGroup));
+    }
+
+    void older_click(object sender, RoutedEventArgs e)
+    {
+        if (cur == null || cur.Loading)
+            return;
+        cur.Loading = true;
+        RefreshLoading();
+        _ = Fetch(cur, new Cmd.LoadOlder(cur.Id, cur.IsGroup));
+    }
+
+    /// Sends a history request; when the host cannot take it, the spinner must not stay on.
+    async Task Fetch(ThreadItem t, object cmd)
+    {
+        if (await Send(cmd))
+            return;
+        t.Loading = false;
+        if (t == cur)
+            RefreshLoading();
+    }
+
+    void EndLoading(string threadId)
+    {
+        if (!byid.TryGetValue(threadId, out var t))
+            return;
+        t.Loading = false;
+        if (t == cur)
+            RefreshLoading();
+    }
+
+    /// Spinner, "load more" button and the empty-conversation hint all follow cur.Loading.
+    void RefreshLoading()
+    {
+        var loading = cur is { Loading: true };
+        loadring.IsActive = loading;
+        loadring.Visibility = loading ? Visibility.Visible : Visibility.Collapsed;
+        olderbtn.IsEnabled = cur != null && !loading;
+
+        var empty = cur is { Loading: false } && cur.Messages.Count == 0;
+        emptyhint.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+        if (empty && cur != null)
+            emptyhint.Text = cur.IsGroup ? Str.EmptyGroup : Str.EmptyDirect;
+    }
+
+    void SetStatus(string text)
+    {
+        statusline.Text = text;
+        statustimer?.Stop();
+        if (text.Length > 0)
+            statustimer?.Start();
     }
 
     void ScrollBottom()
