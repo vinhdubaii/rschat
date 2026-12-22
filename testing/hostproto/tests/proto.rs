@@ -10,6 +10,14 @@ fn parses_every_allowed_command() {
     assert_eq!(parse_client_line(br#"{"type":"request_qr"}"#).unwrap(), ClientMsg::RequestQr);
     assert_eq!(parse_client_line(br#"{"type":"refresh_threads"}"#).unwrap(), ClientMsg::RefreshThreads);
     assert_eq!(parse_client_line(br#"{"type":"shutdown"}"#).unwrap(), ClientMsg::Shutdown);
+    assert_eq!(
+        parse_client_line(br#"{"type":"save_media","thread_id":"t1","msg_id":"m1"}"#).unwrap(),
+        ClientMsg::SaveMedia { thread_id: "t1".into(), msg_id: "m1".into() }
+    );
+    assert_eq!(
+        parse_client_line(br#"{"type":"download_file","thread_id":"t1","msg_id":"m1"}"#).unwrap(),
+        ClientMsg::DownloadFile { thread_id: "t1".into(), msg_id: "m1".into() }
+    );
     assert_eq!(parse_client_line(br#"{"type":"sync_phone"}"#).unwrap(), ClientMsg::SyncPhone);
     assert_eq!(parse_client_line(br#"{"type":"resend_phone_sync"}"#).unwrap(), ClientMsg::ResendPhoneSync);
     assert_eq!(parse_client_line(br#"{"type":"cancel_phone_sync"}"#).unwrap(), ClientMsg::CancelPhoneSync);
@@ -81,6 +89,18 @@ fn validates_thread_ids_for_history_commands() {
 }
 
 #[test]
+fn validates_media_commands() {
+    for t in ["save_media", "download_file"] {
+        let no_msg = format!(r#"{{"type":"{t}","thread_id":"t1","msg_id":""}}"#);
+        assert_eq!(parse_client_line(no_msg.as_bytes()), Err(ProtoError::BadField("msg_id")), "{t} empty msg");
+        let long_msg = format!(r#"{{"type":"{t}","thread_id":"t1","msg_id":"{}"}}"#, "9".repeat(MAX_MSG_ID_CHARS + 1));
+        assert_eq!(parse_client_line(long_msg.as_bytes()), Err(ProtoError::BadField("msg_id")), "{t} long msg");
+        let no_thread = format!(r#"{{"type":"{t}","thread_id":"","msg_id":"m1"}}"#);
+        assert_eq!(parse_client_line(no_thread.as_bytes()), Err(ProtoError::BadField("thread_id")), "{t} empty thread");
+    }
+}
+
+#[test]
 fn token_comparison() {
     assert!(token_matches("0123456789abcdef", "0123456789abcdef"));
     assert!(!token_matches("0123456789abcdef", "0123456789abcdeg"));
@@ -110,6 +130,14 @@ fn host_messages_are_single_json_lines() {
     assert_eq!(
         HostMsg::SyncDone { kind: "groups".into(), added: 3, cancelled: false, error: Some("e".into()) }.to_line(),
         "{\"type\":\"sync_done\",\"kind\":\"groups\",\"added\":3,\"cancelled\":false,\"error\":\"e\"}\n"
+    );
+    assert_eq!(
+        HostMsg::FileSaved { file_name: "a.pdf".into(), path: "C:\\d\\a.pdf".into() }.to_line(),
+        "{\"type\":\"file_saved\",\"file_name\":\"a.pdf\",\"path\":\"C:\\\\d\\\\a.pdf\"}\n"
+    );
+    assert_eq!(
+        HostMsg::FileFailed { error: "e".into() }.to_line(),
+        "{\"type\":\"file_failed\",\"error\":\"e\"}\n"
     );
     assert_eq!(HostMsg::Pong.to_line(), "{\"type\":\"pong\"}\n");
     assert_eq!(HostMsg::LoggedOut.to_line(), "{\"type\":\"logged_out\"}\n");

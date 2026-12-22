@@ -46,6 +46,16 @@ public static class TextUtil
         return parts;
     }
 
+    /// Size to draw an image of `w` x `h` so it fits a `max` square without being enlarged;
+    /// a default square when the size is unknown.
+    public static (double W, double H) FitSize(int w, int h, double max = 320)
+    {
+        if (w <= 0 || h <= 0)
+            return (240, 240);
+        var scale = Math.Min(1.0, max / Math.Max(w, h));
+        return (Math.Round(w * scale), Math.Round(h * scale));
+    }
+
     /// Local calendar day of a message timestamp (seconds or milliseconds); null when unknown.
     public static DateTime? LocalDay(long ts)
     {

@@ -12,6 +12,7 @@ pub const PROTOCOL: u32 = 1;
 pub const MAX_LINE_BYTES: usize = 1 << 20;
 pub const MAX_TEXT_CHARS: usize = 20_000;
 pub const MAX_ID_CHARS: usize = 64;
+pub const MAX_MSG_ID_CHARS: usize = 128;
 /// Newest messages included per thread in a `threads` event.
 pub const MAX_MESSAGES_PER_THREAD: usize = 100;
 
@@ -30,6 +31,10 @@ pub enum ClientMsg {
     LoadOlder { thread_id: String, is_group: bool },
     /// Ask the phone to send recent personal and group messages (Sync V2/V1); needs a confirm there.
     SyncPhone,
+    /// Save a photo or video of a message into the downloads folder.
+    SaveMedia { thread_id: String, msg_id: String },
+    /// Download the file attached to a message into the downloads folder.
+    DownloadFile { thread_id: String, msg_id: String },
     /// Cancel the running phone sync and send a fresh request.
     ResendPhoneSync,
     CancelPhoneSync,
@@ -76,6 +81,14 @@ impl ClientMsg {
                     return Err(ProtoError::BadField("thread_id"));
                 }
             }
+            ClientMsg::SaveMedia { thread_id, msg_id } | ClientMsg::DownloadFile { thread_id, msg_id } => {
+                if !id_ok(thread_id) {
+                    return Err(ProtoError::BadField("thread_id"));
+                }
+                if msg_id.is_empty() || msg_id.chars().count() > MAX_MSG_ID_CHARS {
+                    return Err(ProtoError::BadField("msg_id"));
+                }
+            }
             _ => {}
         }
         Ok(())
@@ -98,6 +111,20 @@ pub fn token_matches(expected: &str, got: &str) -> bool {
     bool::from(expected.as_bytes().ct_eq(got.as_bytes()))
 }
 
+/// A photo, file or video attached to a message.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct MediaDto {
+    /// "photo", "file" or "video".
+    pub kind: String,
+    /// Small preview image (https, already converted to a format Windows can show).
+    pub thumb_url: Option<String>,
+    /// Full-size image for the viewer (photos), or the download target's presence (files, videos).
+    pub url: Option<String>,
+    pub file_name: String,
+    pub width: u32,
+    pub height: u32,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct MessageDto {
     pub id: String,
@@ -108,6 +135,7 @@ pub struct MessageDto {
     pub ts: i64,
     pub is_outgoing: bool,
     pub client_message_id: String,
+    pub media: Option<MediaDto>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -154,6 +182,9 @@ pub enum HostMsg {
     LoggedOut,
     /// Stored history for a conversation could not be read.
     HistoryFailed { thread_id: String },
+    /// A photo, video or file was saved; `path` is where.
+    FileSaved { file_name: String, path: String },
+    FileFailed { error: String },
     /// Progress of a bulk sync; `kind` is "phone" or "groups".
     SyncProgress { kind: String, percent: u8, status: String },
     /// A bulk sync ended; `error` is set when it failed.

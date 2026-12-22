@@ -30,12 +30,24 @@ public sealed class MessageItem
 {
     /// `prev` is the message right before this one in the list; it decides whether this one
     /// starts a new day (date header) or a new run from the same sender (name label).
-    public MessageItem(MessageDto d, bool group, MessageItem? prev)
+    public MessageItem(MessageDto d, string threadId, bool group, MessageItem? prev)
     {
         Id = d.Id;
         ClientId = d.ClientMessageId;
-        // Media and other non-text messages arrive without text; never show an empty bubble.
-        Text = d.Text.Length > 0 ? d.Text : Str.NoText;
+        ThreadId = threadId;
+        var media = d.Media;
+        MediaKind = media?.Kind ?? "";
+        FileName = media?.FileName ?? "";
+        FullUrl = media?.Url;
+        CanSave = media?.Url != null;
+        // A message with media shows its caption (possibly none); any other message that arrives
+        // without text must not be an empty bubble.
+        Text = d.Text.Length > 0 ? d.Text : media != null ? "" : Str.NoText;
+        if (media is { Kind: "photo" })
+        {
+            Thumb = Thumbnail(media.ThumbUrl ?? media.Url);
+            (ThumbW, ThumbH) = TextUtil.FitSize(media.Width, media.Height);
+        }
         Time = d.Time;
         Ts = d.Ts;
         Out = d.IsOutgoing;
@@ -46,6 +58,37 @@ public sealed class MessageItem
         Header = newday ? TextUtil.DayLabel(Day!.Value, DateTime.Today) : "";
         ShowSender = group && !d.IsOutgoing && d.Sender.Length > 0
             && (newday || prev == null || prev.Out || prev.Sender != d.Sender);
+    }
+
+    public string ThreadId { get; }
+    public string MediaKind { get; }
+    public string FileName { get; }
+    public string? FullUrl { get; }
+    public bool CanSave { get; }
+    public ImageSource? Thumb { get; }
+    public double ThumbW { get; }
+    public double ThumbH { get; }
+    public Visibility PhotoVis => MediaKind == "photo" && Thumb != null ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility FileVis => MediaKind is "file" or "video" ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility TextVis => Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    public string FileIcon => MediaKind == "video" ? "\uE714" : "\uE8A5";
+    public string FileLabel => MediaKind == "video" ? Str.Video : FileName;
+
+    // Rebuilding a conversation recreates every item; sharing the decoded thumbnails keeps the
+    // pictures from flickering and from being fetched again.
+    static readonly Dictionary<string, ImageSource> thumbs = new();
+
+    static ImageSource? Thumbnail(string? url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+            return null;
+        if (thumbs.TryGetValue(url!, out var known))
+            return known;
+        if (thumbs.Count > 400)
+            thumbs.Clear();
+        var img = new BitmapImage { DecodePixelWidth = 320, UriSource = uri };
+        thumbs[url!] = img;
+        return img;
     }
 
     public DateTime? Day { get; }
@@ -173,7 +216,7 @@ public sealed class ThreadItem : Obs
         MessageItem? prev = null;
         foreach (var m in d.Messages)
         {
-            var item = new MessageItem(m, IsGroup, prev);
+            var item = new MessageItem(m, Id, IsGroup, prev);
             Messages.Add(item);
             prev = item;
         }
@@ -187,8 +230,8 @@ public sealed class ThreadItem : Obs
             if (x.Id == m.MsgId || (m.ClientMessageId.Length > 0 && x.ClientId == m.ClientMessageId))
                 return false;
         var ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        var dto = new MessageDto(m.MsgId, "", m.Text, DateTime.Now.ToString("HH:mm"), ts, true, m.ClientMessageId);
-        Messages.Add(new MessageItem(dto, IsGroup, Messages.Count > 0 ? Messages[^1] : null));
+        var dto = new MessageDto(m.MsgId, "", m.Text, DateTime.Now.ToString("HH:mm"), ts, true, m.ClientMessageId, null);
+        Messages.Add(new MessageItem(dto, Id, IsGroup, Messages.Count > 0 ? Messages[^1] : null));
         Stamp = Math.Max(Stamp, ts);
         Preview = m.Text;
         return true;

@@ -35,6 +35,7 @@ TYPE_NS = {
     "ImageSource": "Microsoft.UI.Xaml.Media",
     "DispatcherQueueTimer": "Microsoft.UI.Dispatching",
     "TextChangedEventArgs": "Microsoft.UI.Xaml.Controls",
+    "TappedRoutedEventArgs": "Microsoft.UI.Xaml.Input",
     "TextBlock": "Microsoft.UI.Xaml.Controls",
     "Hyperlink": "Microsoft.UI.Xaml.Documents",
     "Run": "Microsoft.UI.Xaml.Documents",

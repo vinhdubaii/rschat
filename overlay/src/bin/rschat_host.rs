@@ -191,6 +191,12 @@ async fn handle<W: AsyncWrite + Unpin>(msg: ClientMsg, wr: &mut W, state: &Share
         ClientMsg::OpenThread { thread_id, is_group } => {
             return reply_if_unavailable(host_api::open_thread(state, &thread_id, is_group, false), wr).await;
         }
+        ClientMsg::SaveMedia { thread_id, msg_id } => {
+            return reply_result(host_api::save_media(state, &thread_id, &msg_id), wr).await;
+        }
+        ClientMsg::DownloadFile { thread_id, msg_id } => {
+            return reply_result(host_api::download_file(state, &thread_id, &msg_id), wr).await;
+        }
         ClientMsg::SyncPhone => return reply_result(host_api::sync_phone(state, false), wr).await,
         ClientMsg::ResendPhoneSync => return reply_result(host_api::sync_phone(state, true), wr).await,
         ClientMsg::SyncGroups => return reply_result(host_api::sync_groups(state), wr).await,

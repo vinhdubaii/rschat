@@ -24,7 +24,22 @@
                             </MenuFlyout>
                         </Border.ContextFlyout>
                         <StackPanel>
+                            <Image Source="{x:Bind Thumb}" Width="{x:Bind ThumbW}" Height="{x:Bind ThumbH}"
+                                   Visibility="{x:Bind PhotoVis}" Stretch="UniformToFill" HorizontalAlignment="Left"
+                                   Margin="0,2,0,4" Tapped="photo_tapped" />
+                            <Grid Visibility="{x:Bind FileVis}" ColumnSpacing="10" Margin="0,2,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Glyph="{x:Bind FileIcon}" FontSize="26" VerticalAlignment="Center" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                                <StackPanel Grid.Column="1" Spacing="6">
+                                    <TextBlock Text="{x:Bind FileLabel}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                                    <Button Content="Lưu về máy" IsEnabled="{x:Bind CanSave}" Click="savemedia_click" />
+                                </StackPanel>
+                            </Grid>
                             <TextBlock local:Linkify.Text="{x:Bind Text}" TextWrapping="Wrap"
+                                       Visibility="{x:Bind TextVis}"
                                        Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
                             <TextBlock Text="{x:Bind Time}" HorizontalAlignment="Right"
                                        Style="{StaticResource CaptionTextBlockStyle}"
@@ -51,7 +66,22 @@
                             <TextBlock Text="{x:Bind Sender}" Visibility="{x:Bind SenderVis}" TextTrimming="CharacterEllipsis"
                                        Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold"
                                        Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
-                            <TextBlock local:Linkify.Text="{x:Bind Text}" TextWrapping="Wrap" />
+                            <Image Source="{x:Bind Thumb}" Width="{x:Bind ThumbW}" Height="{x:Bind ThumbH}"
+                                   Visibility="{x:Bind PhotoVis}" Stretch="UniformToFill" HorizontalAlignment="Left"
+                                   Margin="0,2,0,4" Tapped="photo_tapped" />
+                            <Grid Visibility="{x:Bind FileVis}" ColumnSpacing="10" Margin="0,2,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Glyph="{x:Bind FileIcon}" FontSize="26" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" Spacing="6">
+                                    <TextBlock Text="{x:Bind FileLabel}" TextWrapping="Wrap" FontWeight="SemiBold" />
+                                    <Button Content="Lưu về máy" IsEnabled="{x:Bind CanSave}" Click="savemedia_click" />
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock local:Linkify.Text="{x:Bind Text}" TextWrapping="Wrap"
+                                       Visibility="{x:Bind TextVis}" />
                             <TextBlock Text="{x:Bind Time}" HorizontalAlignment="Right"
                                        Style="{StaticResource CaptionTextBlockStyle}"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
@@ -239,6 +269,19 @@
                 </StackPanel>
             </StackPanel>
         </Border>
+
+        <!-- Full-size photo viewer; a click on the dark area closes it. -->
+        <Grid x:Name="viewer" Grid.Row="1" Visibility="Collapsed" Background="#E6000000" Tapped="viewerbg_tapped">
+            <ProgressRing x:Name="viewerring" IsActive="False" Width="48" Height="48" />
+            <TextBlock x:Name="viewerhint" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       TextWrapping="Wrap" Foreground="White" />
+            <Image x:Name="viewerimg" Margin="24,64,24,24" Stretch="Uniform" Tapped="viewerimg_tapped" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top"
+                        Margin="16" Spacing="8">
+                <Button x:Name="viewersave" Click="viewersave_click" />
+                <Button x:Name="viewerclose" Click="viewerclose_click" />
+            </StackPanel>
+        </Grid>
 
         <InfoBar x:Name="bar" Grid.Row="1" VerticalAlignment="Top" Margin="16" IsOpen="False"
                  IsClosable="True" />

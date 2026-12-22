@@ -5,6 +5,7 @@ fn main() {
     let msg = MessageDto {
         id: "m1".into(), sender: "42".into(), text: "xin chào \"bạn\"\nhai dòng".into(),
         time: "10:05".into(), ts: 1_766_000_000_123, is_outgoing: true, client_message_id: "c-9".into(),
+        media: Some(MediaDto { kind: "photo".into(), thumb_url: Some("https://example.invalid/t.jpg".into()), url: Some("https://example.invalid/f.jpg".into()), file_name: String::new(), width: 320, height: 240 }),
     };
     let thread = ThreadDto {
         id: "t1".into(), name: "Nhóm A".into(), preview: "xin chào".into(), time: "10:05".into(),
@@ -31,6 +32,8 @@ fn main() {
         HostMsg::Unmapped { name: "CallStateChanged".into() },
         HostMsg::HistoryFailed { thread_id: "t1".into() },
         HostMsg::HistoryDone { thread_id: "t1".into(), completed: true, reached_start: true },
+        HostMsg::FileSaved { file_name: "a.pdf".into(), path: "C:\\Users\\x\\Downloads\\a.pdf".into() },
+        HostMsg::FileFailed { error: "mạng".into() },
         HostMsg::SyncProgress { kind: "phone".into(), percent: 70, status: "Đang đồng bộ".into() },
         HostMsg::SyncDone { kind: "groups".into(), added: 12, cancelled: false, error: None },
     ];

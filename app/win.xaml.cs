@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -34,6 +35,8 @@ public sealed partial class Win : Window
         sendbtn.Content = Str.Send;
         retrybtn.Content = Str.Retry;
         olderbtn.Content = Str.Older;
+        viewersave.Content = Str.Save;
+        viewerclose.Content = Str.Close;
         searchbox.PlaceholderText = Str.SearchHint;
         syncbtn.Content = Str.SyncButton;
         syncheader.Text = Str.SyncHeader;
@@ -175,6 +178,15 @@ public sealed partial class Win : Window
                     ScrollBottom();
                 break;
 
+            case FileSavedMsg fs:
+                Saved(fs);
+                break;
+
+            case FileFailedMsg ff:
+                SetStatus("");
+                Warn(Str.SaveFailed + ff.Error, InfoBarSeverity.Error);
+                break;
+
             case HistoryFailedMsg f:
                 EndLoading(f.ThreadId);
                 Warn(Str.HistoryFailed, InfoBarSeverity.Warning);
@@ -207,6 +219,7 @@ public sealed partial class Win : Window
                 {
                     "phone_sync_running" => Str.PhoneRunning,
                     "sync_running" => Str.GroupsRunning,
+                    "no_media" => Str.NoMedia,
                     _ => Str.HostError + e.Code,
                 }, InfoBarSeverity.Error);
                 break;
@@ -330,6 +343,91 @@ public sealed partial class Win : Window
         cur.Loading = true;
         RefreshLoading();
         _ = Fetch(cur, new Cmd.OpenThread(cur.Id, cur.IsGroup));
+    }
+
+    // ---- photos and files ----------------------------------------------------------------
+
+    MessageItem? viewing;
+
+    void photo_tapped(object sender, TappedRoutedEventArgs e)
+    {
+        e.Handled = true;
+        OpenViewer((sender as FrameworkElement)?.DataContext as MessageItem);
+    }
+
+    void OpenViewer(MessageItem? m)
+    {
+        if (m?.FullUrl == null || !Uri.TryCreate(m.FullUrl, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+            return;
+
+        viewing = m;
+        viewerhint.Text = "";
+        viewerring.IsActive = true;
+        var bmp = new BitmapImage();
+        bmp.ImageOpened += (_, _) => viewerring.IsActive = false;
+        bmp.ImageFailed += (_, _) =>
+        {
+            viewerring.IsActive = false;
+            viewerhint.Text = Str.ImageFailed;
+        };
+        bmp.UriSource = uri;
+        viewerimg.Source = bmp;
+        viewer.Visibility = Visibility.Visible;
+    }
+
+    void CloseViewer()
+    {
+        viewing = null;
+        viewer.Visibility = Visibility.Collapsed;
+        viewerimg.Source = null;
+        viewerring.IsActive = false;
+    }
+
+    void viewerbg_tapped(object sender, TappedRoutedEventArgs e) => CloseViewer();
+
+    // The image itself must not close the viewer.
+    void viewerimg_tapped(object sender, TappedRoutedEventArgs e) => e.Handled = true;
+
+    void viewerclose_click(object sender, RoutedEventArgs e) => CloseViewer();
+
+    void viewersave_click(object sender, RoutedEventArgs e) => Save(viewing);
+
+    void savemedia_click(object sender, RoutedEventArgs e) => Save((sender as FrameworkElement)?.DataContext as MessageItem);
+
+    /// Files go through the download command, photos and videos through the media one. Only
+    /// the message ids travel: the host looks the address up in its own copy of the message.
+    void Save(MessageItem? m)
+    {
+        if (m == null)
+            return;
+        SetStatus(Str.Downloading);
+        _ = Send(m.MediaKind == "file" ? new Cmd.DownloadFile(m.ThreadId, m.Id) : new Cmd.SaveMedia(m.ThreadId, m.Id));
+    }
+
+    void Saved(FileSavedMsg f)
+    {
+        var reveal = new Button { Content = Str.Reveal };
+        reveal.Click += (_, _) => Reveal(f.Path);
+        bar.ActionButton = reveal;
+        bar.Severity = InfoBarSeverity.Success;
+        bar.Message = Str.Saved + f.FileName;
+        bar.IsOpen = true;
+        SetStatus("");
+    }
+
+    /// Selects the saved file in Explorer. It is never launched: a chat attachment may be anything.
+    static void Reveal(string path)
+    {
+        try
+        {
+            var psi = new ProcessStartInfo("explorer.exe") { UseShellExecute = false };
+            psi.Arguments = File.Exists(path) ? $"/select,\"{path}\"" : $"\"{Path.GetDirectoryName(path)}\"";
+            Process.Start(psi);
+        }
+        catch (Exception)
+        {
+            // Explorer failing to open is not worth interrupting the user for.
+        }
     }
 
     // ---- search and copy -----------------------------------------------------------------
@@ -497,6 +595,7 @@ public sealed partial class Win : Window
         chatpane.Visibility = Visibility.Collapsed;
         syncbtn.Visibility = Visibility.Collapsed;
         syncpanel.Visibility = Visibility.Collapsed;
+        CloseViewer();
         logintitle.Text = title;
         loginhint.Text = hint;
         ring.IsActive = busy;
@@ -517,6 +616,7 @@ public sealed partial class Win : Window
 
     void Warn(string message, InfoBarSeverity severity)
     {
+        bar.ActionButton = null; // an earlier "show in folder" button must not outlive its notice
         bar.Severity = severity;
         bar.Message = message;
         bar.IsOpen = true;

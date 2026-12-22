@@ -28,6 +28,7 @@ static class Decode
         Check(t is { Id: "t1", Name: "Nhóm A", IsGroup: true, Avatar: "https://example.invalid/a.png", Badge: "3", Pinned: true, Muted: false, Mention: true }, "thread fields incl. badge/pinned/muted/mention");
         var msg = t?.Messages[0];
         Check(msg is { Id: "m1", IsOutgoing: true, Ts: 1766000000123, ClientMessageId: "c-9" }, "message fields");
+        Check(msg?.Media is { Kind: "photo", ThumbUrl: "https://example.invalid/t.jpg", Url: "https://example.invalid/f.jpg", FileName: "", Width: 320, Height: 240 }, "message media");
         Check(msg?.Text == "xin chào \"bạn\"\nhai dòng", "message text with quotes + newline survived NDJSON");
         Check(got[10].m is StatusMsg { Message: "đang đồng bộ" }, "status");
         Check(got[11].m is MessageSentMsg { ThreadId: "t1", MsgId: "m2", ClientMessageId: "c-9", Text: "hi" }, "message_sent");
@@ -38,8 +39,10 @@ static class Decode
         Check(got[16].m is UnmappedMsg { Name: "CallStateChanged" }, "unmapped");
         Check(got[17].m is HistoryFailedMsg { ThreadId: "t1" }, "history_failed");
         Check(got[18].m is HistoryDoneMsg { ThreadId: "t1", Completed: true, ReachedStart: true }, "history_done");
-        Check(got[19].m is SyncProgressMsg { Kind: "phone", Percent: 70, Status: "Đang đồng bộ" }, "sync_progress");
-        Check(got[20].m is SyncDoneMsg { Kind: "groups", Added: 12, Cancelled: false, Error: null }, "sync_done");
+        Check(got[19].m is FileSavedMsg { FileName: "a.pdf", Path: "C:\\Users\\x\\Downloads\\a.pdf" }, "file_saved");
+        Check(got[20].m is FileFailedMsg { Error: "mạng" }, "file_failed");
+        Check(got[21].m is SyncProgressMsg { Kind: "phone", Percent: 70, Status: "Đang đồng bộ" }, "sync_progress");
+        Check(got[22].m is SyncDoneMsg { Kind: "groups", Added: 12, Cancelled: false, Error: null }, "sync_done");
 
         // Forward compatibility: unknown or malformed input must be ignored, not crash.
         Check(HostClient.Decode("{\"type\":\"from_the_future\",\"x\":1}") == null, "unknown type ignored");
@@ -50,7 +53,7 @@ static class Decode
         {
             new Cmd.Hello("tok", HostClient.Protocol), new Cmd.Ping(), new Cmd.RequestQr(),
             new Cmd.RefreshThreads(), new Cmd.SendMessage("123", "xin chào", false), new Cmd.OpenThread("t1", true),
-            new Cmd.LoadOlder("t1", false), new Cmd.SyncPhone(), new Cmd.ResendPhoneSync(),
+            new Cmd.LoadOlder("t1", false), new Cmd.SaveMedia("t1", "m1"), new Cmd.DownloadFile("t1", "m1"), new Cmd.SyncPhone(), new Cmd.ResendPhoneSync(),
             new Cmd.CancelPhoneSync(), new Cmd.SyncGroups(), new Cmd.CancelGroupSync(), new Cmd.Shutdown(),
         };
         File.WriteAllLines(Path.Combine(dir, "client_cmds.ndjson"), cmds.Select(HostClient.Encode));

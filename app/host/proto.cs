@@ -5,7 +5,10 @@ namespace rschat;
 // Wire protocol, version 1. Mirrors overlay/src/headless/proto.rs; see docs/protocol.md.
 // Field names travel as snake_case, mapped by the serializer options in HostClient.
 
-public sealed record MessageDto(string Id, string Sender, string Text, string Time, long Ts, bool IsOutgoing, string ClientMessageId);
+/// A photo, file or video on a message. Kind is "photo", "file" or "video".
+public sealed record MediaDto(string Kind, string? ThumbUrl, string? Url, string FileName, int Width, int Height);
+
+public sealed record MessageDto(string Id, string Sender, string Text, string Time, long Ts, bool IsOutgoing, string ClientMessageId, MediaDto? Media);
 
 public sealed record ThreadDto(string Id, string Name, string Preview, string Time, string? Avatar, bool IsGroup, string? Badge, bool Pinned, bool Muted, bool Mention, List<MessageDto> Messages);
 
@@ -38,6 +41,8 @@ public abstract record HostMsg
                 "session_expired" => JsonSerializer.Deserialize<SessionExpiredMsg>(line, opt),
                 "session_unreachable" => JsonSerializer.Deserialize<SessionUnreachableMsg>(line, opt),
                 "logged_out" => new LoggedOutMsg(),
+                "file_saved" => JsonSerializer.Deserialize<FileSavedMsg>(line, opt),
+                "file_failed" => JsonSerializer.Deserialize<FileFailedMsg>(line, opt),
                 "sync_progress" => JsonSerializer.Deserialize<SyncProgressMsg>(line, opt),
                 "sync_done" => JsonSerializer.Deserialize<SyncDoneMsg>(line, opt),
                 "history_done" => JsonSerializer.Deserialize<HistoryDoneMsg>(line, opt),
@@ -69,6 +74,8 @@ public sealed record SessionExpiredMsg(string Message) : HostMsg;
 public sealed record SessionUnreachableMsg(string Message) : HostMsg;
 public sealed record LoggedOutMsg : HostMsg;
 public sealed record HistoryFailedMsg(string ThreadId) : HostMsg;
+public sealed record FileSavedMsg(string FileName, string Path) : HostMsg;
+public sealed record FileFailedMsg(string Error) : HostMsg;
 public sealed record SyncProgressMsg(string Kind, int Percent, string Status) : HostMsg;
 public sealed record SyncDoneMsg(string Kind, long Added, bool Cancelled, string? Error) : HostMsg;
 public sealed record HistoryDoneMsg(string ThreadId, bool Completed, bool ReachedStart) : HostMsg;
@@ -84,6 +91,8 @@ public static class Cmd
     public sealed record SendMessage(string ToId, string Text, bool IsGroup) { public string Type => "send_message"; }
     public sealed record OpenThread(string ThreadId, bool IsGroup) { public string Type => "open_thread"; }
     public sealed record LoadOlder(string ThreadId, bool IsGroup) { public string Type => "load_older"; }
+    public sealed record SaveMedia(string ThreadId, string MsgId) { public string Type => "save_media"; }
+    public sealed record DownloadFile(string ThreadId, string MsgId) { public string Type => "download_file"; }
     public sealed record SyncPhone { public string Type => "sync_phone"; }
     public sealed record ResendPhoneSync { public string Type => "resend_phone_sync"; }
     public sealed record CancelPhoneSync { public string Type => "cancel_phone_sync"; }

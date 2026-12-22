@@ -40,6 +40,14 @@ static class Str
     public const string SearchHint = "Tìm hội thoại…";
     public const string Today = "Hôm nay";
     public const string Yesterday = "Hôm qua";
+    public const string Video = "Video";
+    public const string Save = "Lưu về máy";
+    public const string Downloading = "Đang tải về…";
+    public const string Saved = "Đã lưu: ";
+    public const string Reveal = "Hiện trong thư mục";
+    public const string SaveFailed = "Không lưu được: ";
+    public const string NoMedia = "Không tìm thấy tệp để tải.";
+    public const string ImageFailed = "Không tải được ảnh.";
     public const string Older = "Tải thêm";
     public const string ReachedStart = "Đã tới tin nhắn đầu tiên của hội thoại.";
     public const string EmptyGroup = "Chưa có tin nhắn nào được lưu cho hội thoại này.";

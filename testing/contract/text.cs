@@ -36,6 +36,12 @@ static class TextTests
         Check(TextUtil.DayLabel(today.AddDays(-1), today) == Str.Yesterday, "yesterday label");
         Check(TextUtil.DayLabel(new DateTime(2026, 3, 5), today) == "05/03/2026", "older day is dd/MM/yyyy");
 
+        // image sizing
+        Check(TextUtil.FitSize(3000, 4000) == (240, 320), "large portrait photo is scaled to fit 320");
+        Check(TextUtil.FitSize(4000, 3000) == (320, 240), "large landscape photo is scaled to fit 320");
+        Check(TextUtil.FitSize(100, 50) == (100, 50), "small images are not enlarged");
+        Check(TextUtil.FitSize(0, 0) == (240, 240) && TextUtil.FitSize(-1, 500) == (240, 240), "unknown size gets a default square");
+
         Console.WriteLine(fails == 0 ? "text: ok" : $"text: {fails} FAILED");
         return fails == 0 ? 0 : 1;
     }

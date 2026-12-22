@@ -29,6 +29,8 @@ is not `hello` gets `{"type":"error","code":"unauthorized"}` and the host exits.
 | `open_thread` | `thread_id` (<=64 chars), `is_group`: send when a conversation is opened; the host reads the stored page and pages newer messages from the server |
 | `sync_phone` / `resend_phone_sync` / `cancel_phone_sync` | ask the phone for recent personal and group messages (Sync V2/V1; the phone must confirm); resend restarts it; cancel stops it |
 | `sync_groups` / `cancel_group_sync` | page group and Cloud history from the server into the local store |
+| `save_media` | `thread_id`, `msg_id`: save the photo or video of that message into the downloads folder |
+| `download_file` | `thread_id`, `msg_id`: download the file attached to that message |
 | `load_older` | `thread_id`, `is_group`: "load more", reaches further back than what is held |
 | `shutdown` | |
 
@@ -39,7 +41,7 @@ Anything else is rejected. There is deliberately no way to reach upstream's upda
 `ready` (`protocol`, `app_version`, `logged_in`, `uin`, `name`), `pong`, `error` (`code`),
 `qr` (`png_base64`), `qr_scanned`, `qr_failed`, `login_success`, `login_failed`, `threads`
 (`source`, `account`, `epoch`, `threads[]` with up to 50 newest messages each), `status`,
-`message_sent`, `send_failed`, `history_failed` (`thread_id`: stored history could not be read), `sync_progress` (`kind` = phone|groups, `percent`, `status`), `sync_done` (`kind`, `added`, `cancelled`, `error`), `history_done` (`thread_id`, `completed`, `reached_start`: a history load for one conversation ended), `session_expired`, `session_unreachable`, `logged_out`, and
+`message_sent`, `send_failed`, `history_failed` (`thread_id`: stored history could not be read), `file_saved` (`file_name`, `path`), `file_failed` (`error`), `sync_progress` (`kind` = phone|groups, `percent`, `status`), `sync_done` (`kind`, `added`, `cancelled`, `error`), `history_done` (`thread_id`, `completed`, `reached_start`: a history load for one conversation ended), `session_expired`, `session_unreachable`, `logged_out`, and
 `unmapped` (`name` only) for upstream events that are not translated yet.
 
 A `threads` event always carries the **merged** conversations it touched (the host folds every
@@ -47,6 +49,10 @@ upstream delivery into its own copy with upstream's `merge_thread_into`), each w
 newest messages in ascending time order. The front-end may therefore replace a conversation's
 messages with what it receives. `source` says where the delivery came from (`threads`, `sync`,
 `startup`, `live`, `history`, `local`, `phone_sync`).
+
+Each message may carry `media` (`kind` photo|file|video, `thumb_url`, `url`, `file_name`, `width`,
+`height`); for those, `text` is only the caption. Image URLs are https and already converted from
+JPEG XL; saving never takes a URL from the front-end, only the ids of a message the host holds.
 
 After `ready` the host does what upstream's own UI does at startup: `refresh_threads` when a
 saved session exists, otherwise it requests a QR code.

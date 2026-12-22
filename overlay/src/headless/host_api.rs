@@ -57,6 +57,45 @@ pub fn cancel_group_sync() {
     crate::history_sync::CANCEL.store(true, std::sync::atomic::Ordering::SeqCst);
 }
 
+/// Build the worker command that saves the media of one message. The address comes from the
+/// message the host itself holds, never from the front-end, so the UI cannot make the host fetch
+/// an arbitrary URL.
+fn media_cmd(state: &Shared, thread_id: &str, msg_id: &str, file: bool) -> Result<WorkerCmd, &'static str> {
+    let (uin, info) = {
+        let s = host_state::lock(state);
+        let m = s.find_message(thread_id, msg_id).ok_or("no_media")?;
+        (s.uin.clone(), super::host_media::media_of(m).ok_or("no_media")?)
+    };
+    let url = info.target.ok_or("no_media")?;
+    // Only consulted for `backup-media:` addresses, which this host never produces.
+    let backup_scope = std::sync::Arc::new(super::BackupMediaScope {
+        account_id: uin,
+        generation: 0,
+        retired: Default::default(),
+    });
+    Ok(if file {
+        WorkerCmd::DownloadFile { url, file_name: info.name, download_dir: String::new(), backup_scope }
+    } else {
+        WorkerCmd::SaveMedia {
+            url,
+            file_name: info.name,
+            download_dir: String::new(),
+            cached_path: None,
+            backup_scope,
+        }
+    })
+}
+
+pub fn save_media(state: &Shared, thread_id: &str, msg_id: &str) -> Result<(), &'static str> {
+    let cmd = media_cmd(state, thread_id, msg_id, false)?;
+    if send(cmd) { Ok(()) } else { Err("worker_unavailable") }
+}
+
+pub fn download_file(state: &Shared, thread_id: &str, msg_id: &str) -> Result<(), &'static str> {
+    let cmd = media_cmd(state, thread_id, msg_id, true)?;
+    if send(cmd) { Ok(()) } else { Err("worker_unavailable") }
+}
+
 /// What upstream's UI does when a conversation is opened (or "Tải thêm" is clicked):
 /// read the stored page from SQLite and, in the background, page more back from the server.
 /// Both answers come back as events and are merged by the host state.

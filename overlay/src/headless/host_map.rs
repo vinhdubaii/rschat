@@ -4,6 +4,7 @@ use base64::Engine;
 use eframe::egui;
 
 use super::host_api;
+use super::host_media::media_of;
 use super::host_state::{self, Shared, State};
 use super::proto::{HostMsg, MessageDto, ThreadDto, MAX_MESSAGES_PER_THREAD};
 use super::GuiEvent;
@@ -69,14 +70,22 @@ fn thread_dto(t: &Thread) -> ThreadDto {
         messages: msgs
             .into_iter()
             .skip(skip)
-            .map(|m| MessageDto {
-                id: m.id.clone(),
-                sender: displayable_sender(&m.sender),
-                text: display_text(m),
-                time: m.time.clone(),
-                ts: m.ts,
-                is_outgoing: m.is_outgoing,
-                client_message_id: m.client_message_id.clone(),
+            .map(|m| {
+                let media = media_of(m);
+                MessageDto {
+                    id: m.id.clone(),
+                    sender: displayable_sender(&m.sender),
+                    // With media the placeholder text is replaced by the caption (often empty).
+                    text: match &media {
+                        Some(info) => info.caption.clone(),
+                        None => display_text(m),
+                    },
+                    time: m.time.clone(),
+                    ts: m.ts,
+                    is_outgoing: m.is_outgoing,
+                    client_message_id: m.client_message_id.clone(),
+                    media: media.as_ref().map(|info| info.dto()),
+                }
             })
             .collect(),
     }
@@ -190,6 +199,11 @@ pub fn map_event(state: &Shared, ev: GuiEvent) -> Vec<HostMsg> {
             let reached_start = host_state::lock(state).reached_start.remove(&thread_id);
             vec![HostMsg::HistoryDone { thread_id, completed, reached_start }]
         }
+
+        GuiEvent::FileDownloaded(res) | GuiEvent::MediaSaved { result: res, .. } => vec![match res {
+            Ok((file_name, path)) => HostMsg::FileSaved { file_name, path },
+            Err(error) => HostMsg::FileFailed { error },
+        }],
 
         GuiEvent::StatusUpdate(message) => vec![HostMsg::Status { message }],
         GuiEvent::HistoryStatusUpdate { text, .. } => vec![HostMsg::Status { message: text }],

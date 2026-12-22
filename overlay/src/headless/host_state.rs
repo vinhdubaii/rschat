@@ -97,6 +97,10 @@ impl State {
         t.unread.marked_unread = false;
     }
 
+    pub fn find_message(&self, thread_id: &str, msg_id: &str) -> Option<&crate::chat::ChatMessage> {
+        self.threads.get(thread_id)?.messages.iter().find(|m| m.id == msg_id)
+    }
+
     pub fn get(&self, id: &str) -> Option<&Thread> {
         self.threads.get(id)
     }
