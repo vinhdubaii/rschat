@@ -58,6 +58,7 @@ async fn accept_client(endpoint: &str) -> io::Result<BoxStream> {
 
 /// Read NDJSON lines with a hard size cap and forward them parsed. A cancel-safe design: this
 /// runs in its own task so the main loop can `select!` on channels instead of partial reads.
+/// An oversized line cannot be resynchronised: it is reported and reading stops.
 async fn read_lines<R: AsyncRead + Unpin>(
     mut rd: BufReader<R>,
     tx: mpsc::UnboundedSender<Result<ClientMsg, ProtoError>>,
@@ -77,7 +78,6 @@ async fn read_lines<R: AsyncRead + Unpin>(
             break;
         }
         if buf.len() > MAX_LINE_BYTES && !buf.ends_with(b"\n") {
-            // Cannot resynchronise inside an oversized line: report and stop reading.
             let _ = tx.send(Err(ProtoError::TooLong));
             break;
         }
@@ -99,12 +99,14 @@ struct Startup {
     name: Option<String>,
 }
 
+/// The handshake comes first: the worker (and so every event) only starts after it succeeds.
+/// The event pump and the command handler share the conversation mirror. As in upstream's own
+/// UI, a logged-in start refreshes the list and a logged-out one asks for a QR.
 async fn serve(stream: BoxStream, token: String, session: Session, startup: Startup) -> Result<()> {
     let (rd, mut wr) = tokio::io::split(stream);
     let (cmd_tx, mut cmd_rx) = mpsc::unbounded_channel();
     tokio::spawn(read_lines(BufReader::new(rd), cmd_tx));
 
-    // Handshake first; the worker (and so every event) only starts after it succeeds.
     let authed = match tokio::time::timeout(HELLO_TIMEOUT, cmd_rx.recv()).await {
         Ok(Some(Ok(ClientMsg::Hello { token: got, protocol }))) => {
             protocol == PROTOCOL && token_matches(&token, &got)
@@ -127,8 +129,6 @@ async fn serve(stream: BoxStream, token: String, session: Session, startup: Star
     )
     .await?;
 
-    // The conversation mirror lives here: the pump thread merges events into it and the command
-    // handler reads it (for paging history), so both share one handle.
     let state = host_state::new_shared(startup.uin.as_deref().unwrap_or(""));
     let events = host_api::start(session);
     let (ev_tx, mut ev_rx) = mpsc::unbounded_channel();
@@ -146,7 +146,6 @@ async fn serve(stream: BoxStream, token: String, session: Session, startup: Star
         })
         .context("cannot start the event pump")?;
 
-    // Same first move as upstream's own UI: refresh when logged in, otherwise offer a QR.
     host_api::send(if startup.logged_in { WorkerCmd::RefreshThreads } else { WorkerCmd::RequestQr });
 
     loop {
@@ -244,6 +243,9 @@ fn valid_endpoint(name: &str) -> bool {
     }
 }
 
+/// `data_dir::initialize` also moves the working directory into the data folder (session.json is
+/// relative to it). There is one host per data folder, and like upstream a broken lock file is
+/// only logged so it cannot stop the app from starting.
 fn run() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "--version") {
@@ -264,17 +266,14 @@ fn run() -> Result<()> {
         bail!("{TOKEN_ENV} is too short");
     }
 
-    // Also moves the working directory into the data folder: session.json is relative to it.
     data_dir::initialize(&args)?;
     logger::init(false);
 
-    // One host per data folder, exactly like upstream's own launcher.
     let _instance = match single_instance::acquire(Path::new(".")) {
         Ok(single_instance::Acquired::Primary(guard)) => Some(guard),
         Ok(single_instance::Acquired::AlreadyRunning) => {
             bail!("another RS Chat or ctdozlite instance already uses this data folder")
         }
-        // Fail open like upstream: a broken lock file must not stop the app from starting.
         Err(err) => {
             logger::log_error("host::single_instance", &err.to_string());
             None

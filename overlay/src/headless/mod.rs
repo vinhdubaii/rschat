@@ -6,16 +6,13 @@
 //! copied verbatim by `tools/gen_headless.py` (`include!` below), so nothing here can drift
 //! silently from upstream.
 
-#![allow(dead_code, unused_imports, unused_variables)]
-
-use std::collections::{HashMap, HashSet, VecDeque};
-use std::sync::mpsc::{channel, Receiver, Sender};
+use std::collections::{HashMap, HashSet};
+use std::sync::mpsc::Sender;
 use std::time::Duration;
 
 use eframe::egui;
 
 use crate::chat::{ChatMessage, Thread};
-use crate::logger::{self, FindingLevel, LogEntry, ScanFinding};
 use crate::qr::QrLogin;
 use crate::session::Session;
 
@@ -29,7 +26,6 @@ pub(crate) mod messages {
     include!("extracted_messages.rs");
 }
 pub(crate) mod stickers {
-    use super::*;
     include!("extracted_stickers.rs");
 }
 
@@ -46,4 +42,3 @@ pub use host_map::{map_event, widen_view};
 pub use worker::WorkerCmd;
 use messages::*;
 use stickers::*;
-use worker::*;

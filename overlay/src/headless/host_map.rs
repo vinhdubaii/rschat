@@ -47,6 +47,7 @@ fn one_line(s: &str) -> String {
     s.lines().next().unwrap_or("").chars().take(80).collect()
 }
 
+/// With media the placeholder text is replaced by the caption (often empty).
 fn thread_dto(t: &Thread, limit: usize) -> ThreadDto {
     let mut msgs: Vec<&ChatMessage> = t.messages.iter().collect();
     msgs.sort_by_key(|m| m.ts);
@@ -75,7 +76,6 @@ fn thread_dto(t: &Thread, limit: usize) -> ThreadDto {
                 MessageDto {
                     id: m.id.clone(),
                     sender: displayable_sender(&m.sender),
-                    // With media the placeholder text is replaced by the caption (often empty).
                     text: match &media {
                         Some(info) => info.caption.clone(),
                         None => display_text(m),
@@ -98,6 +98,7 @@ fn dtos(state: &State, ids: &[String]) -> Vec<ThreadDto> {
 }
 
 /// Merge `updates` into the host state and report the touched conversations in full.
+/// Messages that arrive in the conversation being viewed are read as they land.
 fn threads_msg(
     state: &Shared,
     source: &str,
@@ -111,7 +112,6 @@ fn threads_msg(
     if ids.is_empty() {
         return Vec::new();
     }
-    // Messages that arrive in the conversation being viewed are read as they land.
     if let Some(open) = s.selected.clone() {
         if ids.contains(&open) {
             s.mark_read(&open);
@@ -151,6 +151,7 @@ fn qr_png_base64(img: &egui::ColorImage) -> Option<String> {
     Some(base64::engine::general_purpose::STANDARD.encode(out.into_inner()))
 }
 
+/// A finished phone sync wrote new rows to SQLite, so the open conversation is read again.
 pub fn map_event(state: &Shared, ev: GuiEvent) -> Vec<HostMsg> {
     let variant = ev.variant_name();
     match ev {
@@ -199,7 +200,6 @@ pub fn map_event(state: &Shared, ev: GuiEvent) -> Vec<HostMsg> {
                 cancelled,
                 error: error.or_else(|| failure_reason.map(|r| format!("{r:?}"))),
             });
-            // Sync wrote new rows to SQLite: re-read the conversation the user is looking at.
             let open = host_state::lock(state).selected_target();
             if let Some((id, is_group)) = open {
                 host_api::open_thread(state, &id, is_group, false);

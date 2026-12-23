@@ -46,7 +46,8 @@ pub fn lock(s: &Shared) -> MutexGuard<'_, State> {
 
 impl State {
     /// Fold `updates` into the mirror and return the ids that were touched, in arrival order.
-    /// Placeholder ids (empty or "0") are skipped, as upstream's own UI does.
+    /// Placeholder ids (empty or "0") are skipped, as upstream's own UI does. A new entry starts
+    /// with its id set, so the merge treats it as the same conversation from the first delivery on.
     ///
     /// With `live`, new incoming messages in a conversation the user is not looking at count as
     /// unread (upstream's own UI keeps that tally outside the merge, so it is redone here).
@@ -58,8 +59,6 @@ impl State {
                 continue;
             }
             let id = incoming.id.clone();
-            // Start from a thread that already carries the id, so the merge treats it as the same
-            // conversation from the first delivery on.
             let slot = self.threads.entry(id.clone()).or_insert_with(|| Thread {
                 id: id.clone(),
                 ..Default::default()

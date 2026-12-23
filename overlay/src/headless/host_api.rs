@@ -60,6 +60,8 @@ pub fn cancel_group_sync() {
 /// Build the worker command that saves the media of one message. The address comes from the
 /// message the host itself holds, never from the front-end, so the UI cannot make the host fetch
 /// an arbitrary URL.
+/// The backup scope is only consulted for `backup-media:` addresses, which this host never
+/// produces.
 fn media_cmd(state: &Shared, thread_id: &str, msg_id: &str, file: bool) -> Result<WorkerCmd, &'static str> {
     let (uin, info) = {
         let s = host_state::lock(state);
@@ -67,7 +69,6 @@ fn media_cmd(state: &Shared, thread_id: &str, msg_id: &str, file: bool) -> Resul
         (s.uin.clone(), super::host_media::media_of(m).ok_or("no_media")?)
     };
     let url = info.target.ok_or("no_media")?;
-    // Only consulted for `backup-media:` addresses, which this host never produces.
     let backup_scope = std::sync::Arc::new(super::BackupMediaScope {
         account_id: uin,
         generation: 0,
