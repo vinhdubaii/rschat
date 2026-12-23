@@ -63,6 +63,16 @@ jobs:
           name: rschat-windows-x64
           path: dist/rschat
 
+  invariants:
+    name: Upstream invariants on the patched tree
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare patched upstream
+        run: bash tools/setup-upstream.sh
+      - name: Check invariants
+        run: python3 .upstream/scripts/check_invariants.py
+
   contract:
     name: Host <-> app contract (Linux)
     runs-on: ubuntu-latest
