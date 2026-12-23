@@ -306,7 +306,7 @@ public sealed partial class Win : Window
 
             if (cur != null)
                 chattitle.Text = cur.Name;
-            if (curchanged)
+            if (curchanged && !ScrollToAnchor())
                 ScrollBottom();
             RefreshLoading();
         }
@@ -334,6 +334,7 @@ public sealed partial class Win : Window
 
         chattitle.Text = cur.Name;
         msglist.ItemsSource = cur.Messages;
+        anchor = null;
         ScrollBottom();
         input.Focus(FocusState.Programmatic);
 
@@ -509,6 +510,7 @@ public sealed partial class Win : Window
     {
         if (cur == null || cur.Loading)
             return;
+        anchor = cur.Messages.Count > 0 ? cur.Messages[0].Id : null;
         cur.Loading = true;
         RefreshLoading();
         _ = Fetch(cur, new Cmd.LoadOlder(cur.Id, cur.IsGroup));
@@ -528,6 +530,8 @@ public sealed partial class Win : Window
     {
         if (!byid.TryGetValue(threadId, out var t))
             return;
+        if (t == cur)
+            anchor = null;
         t.Loading = false;
         if (t == cur)
             RefreshLoading();
@@ -553,6 +557,19 @@ public sealed partial class Win : Window
         statustimer?.Stop();
         if (text.Length > 0)
             statustimer?.Start();
+    }
+
+    // Oldest message on screen when "load more" was clicked; kept in view while older ones arrive.
+    string? anchor;
+
+    bool ScrollToAnchor()
+    {
+        var item = anchor == null ? null : cur?.Messages.FirstOrDefault(m => m.Id == anchor);
+        if (item == null)
+            return false;
+        msglist.UpdateLayout();
+        msglist.ScrollIntoView(item, ScrollIntoViewAlignment.Leading);
+        return true;
     }
 
     void ScrollBottom()

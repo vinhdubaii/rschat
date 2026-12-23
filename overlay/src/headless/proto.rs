@@ -13,7 +13,7 @@ pub const MAX_LINE_BYTES: usize = 1 << 20;
 pub const MAX_TEXT_CHARS: usize = 20_000;
 pub const MAX_ID_CHARS: usize = 64;
 pub const MAX_MSG_ID_CHARS: usize = 128;
-/// Newest messages included per thread in a `threads` event.
+/// Newest messages included per thread in a `threads` event; each "load more" adds as many.
 pub const MAX_MESSAGES_PER_THREAD: usize = 100;
 
 /// Front-end -> host.

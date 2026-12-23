@@ -42,7 +42,7 @@ pub mod host_state;
 pub(crate) mod host_map;
 pub mod proto;
 
-pub use host_map::map_event;
+pub use host_map::{map_event, widen_view};
 pub use worker::WorkerCmd;
 use messages::*;
 use stickers::*;

@@ -11,6 +11,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use crate::chat::{merge_thread_into, Thread};
 use crate::history_sync::trim_below_window;
 
+use super::proto::MAX_MESSAGES_PER_THREAD;
+
 pub struct State {
     /// Active account; needed to address history requests.
     pub uin: String,
@@ -20,6 +22,7 @@ pub struct State {
     /// "load finished" so the front-end gets one message instead of two.
     pub reached_start: HashSet<String>,
     threads: HashMap<String, Thread>,
+    view_limits: HashMap<String, usize>,
     seq: u64,
 }
 
@@ -31,6 +34,7 @@ pub fn new_shared(uin: &str) -> Shared {
         selected: None,
         reached_start: HashSet::new(),
         threads: HashMap::new(),
+        view_limits: HashMap::new(),
         seq: 0,
     }))
 }
@@ -103,6 +107,16 @@ impl State {
 
     pub fn get(&self, id: &str) -> Option<&Thread> {
         self.threads.get(id)
+    }
+
+    /// How many of the newest messages of `id` the front-end is shown.
+    pub fn view_limit(&self, id: &str) -> usize {
+        self.view_limits.get(id).copied().unwrap_or(MAX_MESSAGES_PER_THREAD)
+    }
+
+    pub fn widen_view(&mut self, id: &str) {
+        let next = self.view_limit(id).saturating_add(MAX_MESSAGES_PER_THREAD);
+        self.view_limits.insert(id.to_string(), next);
     }
 
     /// Messages currently held for `id` (what upstream calls `have` when paging back).

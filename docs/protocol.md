@@ -31,7 +31,7 @@ is not `hello` gets `{"type":"error","code":"unauthorized"}` and the host exits.
 | `sync_groups` / `cancel_group_sync` | page group and Cloud history from the server into the local store |
 | `save_media` | `thread_id`, `msg_id`: save the photo or video of that message into the downloads folder |
 | `download_file` | `thread_id`, `msg_id`: download the file attached to that message |
-| `load_older` | `thread_id`, `is_group`: "load more", reaches further back than what is held |
+| `load_older` | `thread_id`, `is_group`: "load more": shows 100 more messages of that conversation (held ones are re-sent at once, `source: "local"`) and reaches further back on the server |
 | `shutdown` | |
 
 Anything else is rejected. There is deliberately no way to reach upstream's updater.
@@ -45,7 +45,7 @@ Anything else is rejected. There is deliberately no way to reach upstream's upda
 `unmapped` (`name` only) for upstream events that are not translated yet.
 
 A `threads` event always carries the **merged** conversations it touched (the host folds every
-upstream delivery into its own copy with upstream's `merge_thread_into`), each with `badge` (null = none, "" = dot, else the count), `pinned`, `muted`, `mention` and up to 100 of the
+upstream delivery into its own copy with upstream's `merge_thread_into`), each with `badge` (null = none, "" = dot, else the count), `pinned`, `muted`, `mention` and up to 100 (plus 100 per `load_older`) of the
 newest messages in ascending time order. The front-end may therefore replace a conversation's
 messages with what it receives. `source` says where the delivery came from (`threads`, `sync`,
 `startup`, `live`, `history`, `local`, `phone_sync`).

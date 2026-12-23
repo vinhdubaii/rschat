@@ -6,7 +6,7 @@ use eframe::egui;
 use super::host_api;
 use super::host_media::media_of;
 use super::host_state::{self, Shared, State};
-use super::proto::{HostMsg, MessageDto, ThreadDto, MAX_MESSAGES_PER_THREAD};
+use super::proto::{HostMsg, MessageDto, ThreadDto};
 use super::GuiEvent;
 use crate::chat::{ChatMessage, Thread};
 
@@ -47,10 +47,10 @@ fn one_line(s: &str) -> String {
     s.lines().next().unwrap_or("").chars().take(80).collect()
 }
 
-fn thread_dto(t: &Thread) -> ThreadDto {
+fn thread_dto(t: &Thread, limit: usize) -> ThreadDto {
     let mut msgs: Vec<&ChatMessage> = t.messages.iter().collect();
     msgs.sort_by_key(|m| m.ts);
-    let skip = msgs.len().saturating_sub(MAX_MESSAGES_PER_THREAD);
+    let skip = msgs.len().saturating_sub(limit);
     let preview = if t.preview.trim().is_empty() {
         msgs.last().map(|m| one_line(&display_text(m))).unwrap_or_default()
     } else {
@@ -92,7 +92,9 @@ fn thread_dto(t: &Thread) -> ThreadDto {
 }
 
 fn dtos(state: &State, ids: &[String]) -> Vec<ThreadDto> {
-    ids.iter().filter_map(|id| state.get(id)).map(thread_dto).collect()
+    ids.iter()
+        .filter_map(|id| state.get(id).map(|t| thread_dto(t, state.view_limit(id))))
+        .collect()
 }
 
 /// Merge `updates` into the host state and report the touched conversations in full.
@@ -121,6 +123,20 @@ fn threads_msg(
         epoch,
         threads: dtos(&s, &ids),
     }]
+}
+
+/// "Load more": widen the window and show what the mirror already holds, without waiting for
+/// the server (which has nothing to add for one-to-one chats).
+pub fn widen_view(state: &Shared, thread_id: &str) -> Option<HostMsg> {
+    let mut s = host_state::lock(state);
+    s.widen_view(thread_id);
+    s.get(thread_id)?;
+    Some(HostMsg::Threads {
+        source: "local".to_string(),
+        account: s.uin.clone(),
+        epoch: crate::account_manager::account_epoch(),
+        threads: dtos(&s, &[thread_id.to_string()]),
+    })
 }
 
 fn qr_png_base64(img: &egui::ColorImage) -> Option<String> {

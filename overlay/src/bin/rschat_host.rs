@@ -22,7 +22,7 @@ use zalo_rust::gui::host_state::{self, Shared};
 use zalo_rust::gui::proto::{
     parse_client_line, token_matches, ClientMsg, HostMsg, ProtoError, MAX_LINE_BYTES, PROTOCOL,
 };
-use zalo_rust::gui::{map_event, WorkerCmd};
+use zalo_rust::gui::{map_event, widen_view, WorkerCmd};
 use zalo_rust::session::Session;
 use zalo_rust::{account_manager, data_dir, logger, single_instance};
 
@@ -209,6 +209,9 @@ async fn handle<W: AsyncWrite + Unpin>(msg: ClientMsg, wr: &mut W, state: &Share
             return Ok(true);
         }
         ClientMsg::LoadOlder { thread_id, is_group } => {
+            if let Some(msg) = widen_view(state, &thread_id) {
+                write_msg(wr, &msg).await?;
+            }
             return reply_if_unavailable(host_api::open_thread(state, &thread_id, is_group, true), wr).await;
         }
     };
